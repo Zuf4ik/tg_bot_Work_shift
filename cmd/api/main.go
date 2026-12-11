@@ -61,6 +61,20 @@ func main() {
 	shiftRepo := repository.NewShiftRepository(db)
 	shiftService := service.NewShiftService(shiftRepo)
 
+	// Регистрируем защищённые маршруты Telegram Mini App.
+	if err := registerMiniAppRoutes(
+		http.DefaultServeMux,
+		config.GetBotToken(),
+		miniAppAPI{
+			shifts:   shiftService,
+			users:    repository.NewUserRepository(db),
+			extras:   repository.NewExtraRepository(db),
+			calendar: repository.NewCalendarRepository(db),
+		},
+	); err != nil {
+		log.Fatal(err)
+	}
+
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("OK"))
 	})
@@ -105,7 +119,16 @@ func main() {
 
 	log.Println("API запущен на 127.0.0.1:8080")
 
-	if err := http.ListenAndServe("127.0.0.1:8080", nil); err != nil {
+	server := &http.Server{
+		Addr:              "127.0.0.1:8080",
+		Handler:           http.DefaultServeMux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	if err := server.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }
