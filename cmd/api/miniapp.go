@@ -167,7 +167,24 @@ func (a *miniAppAPI) shiftsCollection(w http.ResponseWriter, r *http.Request) {
 	userID := miniAppUser(r).ID
 	switch r.Method {
 	case http.MethodGet:
-		shifts, err := a.shifts.GetShifts(r.Context(), userID)
+		monthStart, monthEnd, err := parseMonthPeriod(
+			r.URL.Query().Get("month"),
+		)
+		if err != nil {
+			http.Error(
+				w,
+				"month must be YYYY-MM (2020–2036)",
+				http.StatusBadRequest,
+			)
+			return
+		}
+
+		shifts, err := a.shifts.GetShiftsByPeriod(
+			r.Context(),
+			userID,
+			monthStart,
+			monthEnd,
+		)
 		if err != nil {
 			http.Error(w, "failed to load shifts", http.StatusInternalServerError)
 			return
@@ -281,50 +298,81 @@ func (a *miniAppAPI) summary(w http.ResponseWriter, r *http.Request) {
 		miniAppMethodNotAllowed(w, "GET")
 		return
 	}
+
+	// Проверяем выбранный месяц.
 	monthText := r.URL.Query().Get("month")
-	parsed, err := time.Parse("2006-01", monthText)
-	if err != nil || parsed.Format("2006-01") != monthText || parsed.Year() < 2020 || parsed.Year() > 2036 {
-		http.Error(w, "month must be YYYY-MM", http.StatusBadRequest)
+
+	parsed, monthEnd, err := parseMonthPeriod(monthText)
+	if err != nil {
+		http.Error(
+			w,
+			"month must be YYYY-MM (2020–2036)",
+			http.StatusBadRequest,
+		)
 		return
 	}
+
+	// Получаем ID авторизованного пользователя.
 	userID := miniAppUser(r).ID
-	all, err := a.shifts.GetShifts(r.Context(), userID)
+
+	// Загружаем смены только за выбранный месяц.
+	shifts, err := a.shifts.GetShiftsByPeriod(
+		r.Context(),
+		userID,
+		parsed,
+		monthEnd,
+	)
 	if err != nil {
-		http.Error(w, "failed to get shifts", http.StatusInternalServerError)
+		log.Println("ошибка получения смен для Mini App:", err)
+		http.Error(
+			w,
+			"failed to get shifts",
+			http.StatusInternalServerError,
+		)
 		return
 	}
+
 	now := time.Now()
-	result := miniAppSummary{Month: monthText}
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
-	if err != nil {
-		http.Error(w, "timezone unavailable", http.StatusInternalServerError)
-		return
+
+	result := miniAppSummary{
+		Month: monthText,
 	}
-	for _, shift := range all {
-		start := shift.StartTime.In(loc)
-		if start.Year() != parsed.Year() || start.Month() != parsed.Month() {
-			continue
-		}
+
+	// Рассчитываем статистику выбранного месяца.
+	for _, shift := range shifts {
 		hours, err := service.CalculateHours(shift)
 		if err != nil {
 			http.Error(w, "invalid shift", http.StatusInternalServerError)
 			return
 		}
+
 		salary, err := service.CalculateSalary(shift)
 		if err != nil {
 			http.Error(w, "invalid shift salary", http.StatusInternalServerError)
 			return
 		}
-		extraTypes, err := a.extras.GetExtras(r.Context(), userID, shift.ID)
+
+		// Получаем дополнительные работы.
+		extraTypes, err := a.extras.GetExtras(
+			r.Context(),
+			userID,
+			shift.ID,
+		)
 		if err != nil {
 			http.Error(w, "failed to get extras", http.StatusInternalServerError)
 			return
 		}
-		extraSalary, err := service.CalculateExtraSalary(shift, extraTypes)
+
+		extraSalary, err := service.CalculateExtraSalary(
+			shift,
+			extraTypes,
+		)
 		if err != nil {
 			http.Error(w, "failed to calculate extras", http.StatusInternalServerError)
 			return
 		}
+
+		// Разделяем завершённые и плановые смены.
 		if shift.EndTime.After(now) {
 			result.PlannedHours += hours
 			result.PlannedSalary += salary + extraSalary
@@ -333,21 +381,37 @@ func (a *miniAppAPI) summary(w http.ResponseWriter, r *http.Request) {
 			result.Salary += salary + extraSalary
 		}
 	}
-	norm, err := a.calendar.GetMonthlyNorm(r.Context(), parsed.Year(), int(parsed.Month()))
-	if errors.Is(err, pgx.ErrNoRows) { // Календарь доступен и без записи за месяц.
+
+	// Получаем производственную норму месяца.
+	norm, err := a.calendar.GetMonthlyNorm(
+		r.Context(),
+		parsed.Year(),
+		int(parsed.Month()),
+	)
+
+	// Календарь доступен даже без установленной нормы.
+	if errors.Is(err, pgx.ErrNoRows) {
 		miniAppJSON(w, http.StatusOK, result)
 		return
 	}
+
 	if err != nil {
 		http.Error(w, "failed to get monthly norm", http.StatusInternalServerError)
 		return
 	}
+
 	if norm <= 0 {
 		http.Error(w, "invalid monthly norm", http.StatusInternalServerError)
 		return
 	}
+
+	// Рассчитываем премию за отработанные часы.
 	result.NormHours = &norm
-	result.Bonus = service.CalculateBonus(result.WorkedHours, norm)
+	result.Bonus = service.CalculateBonus(
+		result.WorkedHours,
+		norm,
+	)
+
 	miniAppJSON(w, http.StatusOK, result)
 }
 

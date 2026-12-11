@@ -16,7 +16,22 @@ func (b *Bot) buildCalendarDayText(
 ) (string, error) {
 	ctx := context.Background()
 
-	shifts, err := b.shiftService.GetShifts(ctx, telegramID)
+	dayStart := time.Date(
+		date.Year(),
+		date.Month(),
+		date.Day(),
+		0, 0, 0, 0,
+		date.Location(),
+	)
+
+	dayEnd := dayStart.AddDate(0, 0, 1)
+
+	shifts, err := b.shiftService.GetShiftsByPeriod(
+		ctx,
+		telegramID,
+		dayStart,
+		dayEnd,
+	)
 	if err != nil {
 		return "", err
 	}

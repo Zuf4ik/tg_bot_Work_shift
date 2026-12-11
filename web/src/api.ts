@@ -45,31 +45,122 @@ declare global {
 export const telegram = window.Telegram?.WebApp;
 export const hasTelegramSession = Boolean(telegram?.initData);
 
-async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  if (!telegram?.initData) throw new Error('Открой Mini App через Telegram');
-  const res = await fetch('/api/miniapp' + path, {
-    method,
-    headers: {
-      'X-Telegram-Init-Data': telegram.initData,
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    cache: 'no-store',
-  });
-  if (!res.ok) {
-    if (res.status === 401) throw new Error('Сессия Telegram истекла. Закрой и открой приложение заново.');
-    const message = (await res.text()).trim();
-    throw new Error(message || `Ошибка сервера (${res.status})`);
+const REQUEST_TIMEOUT = 30_000;
+
+async function request<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (!telegram?.initData) {
+    throw new Error('Открой Mini App через Telegram');
   }
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+
+  const controller = new AbortController();
+
+  const abortRequest = () => controller.abort();
+
+  signal?.addEventListener(
+    'abort',
+    abortRequest,
+    { once: true },
+  );
+
+  if (signal?.aborted) {
+    controller.abort();
+  }
+
+  const timeout = window.setTimeout(
+    () => controller.abort(),
+    REQUEST_TIMEOUT,
+  );
+
+  try {
+    const res = await fetch('/api/miniapp' + path, {
+      method,
+
+      headers: {
+        'X-Telegram-Init-Data': telegram.initData,
+
+        ...(body === undefined
+          ? {}
+          : { 'Content-Type': 'application/json' }),
+      },
+
+      body: body === undefined
+        ? undefined
+        : JSON.stringify(body),
+
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      if (res.status === 401) {
+        throw new Error(
+          'Сессия Telegram истекла. Закрой и открой приложение заново.',
+        );
+      }
+
+      const message = (await res.text()).trim();
+
+      throw new Error(
+        message || `Ошибка сервера (${res.status})`,
+      );
+    }
+
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
+    return await res.json() as T;
+  } catch (error) {
+    if (controller.signal.aborted && !signal?.aborted) {
+      throw new Error(
+        'Сервер не ответил вовремя. Обнови данные перед повторной попыткой.',
+      );
+    }
+
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+
+    signal?.removeEventListener(
+      'abort',
+      abortRequest,
+    );
+  }
 }
 
 export const client = {
-  me: () => request<CurrentUser>('/me'),
-  shifts: () => request<Shift[]>('/shifts'),
-  summary: (month: string) => request<Summary>(`/summary?month=${encodeURIComponent(month)}`),
-  add: (draft: ShiftDraft) => request<Shift>('/shifts', 'POST', draft),
-  edit: (id: number, draft: ShiftDraft) => request<Shift>(`/shifts/${id}`, 'PUT', draft),
-  remove: (id: number) => request<void>(`/shifts/${id}`, 'DELETE'),
+  me: (signal?: AbortSignal) =>
+    request<CurrentUser>(
+      '/me', 'GET', undefined, signal,
+    ),
+
+  shifts: (month: string, signal?: AbortSignal) =>
+    request<Shift[]>(
+      `/shifts?month=${encodeURIComponent(month)}`,
+      'GET',
+      undefined,
+      signal,
+    ),
+
+  summary: (month: string, signal?: AbortSignal) =>
+    request<Summary>(
+      `/summary?month=${encodeURIComponent(month)}`,
+      'GET',
+      undefined,
+      signal,
+    ),
+
+  add: (draft: ShiftDraft) =>
+    request<Shift>('/shifts', 'POST', draft),
+
+  edit: (id: number, draft: ShiftDraft) =>
+    request<Shift>(`/shifts/${id}`, 'PUT', draft),
+
+  remove: (id: number) =>
+    request<void>(`/shifts/${id}`, 'DELETE'),
 };

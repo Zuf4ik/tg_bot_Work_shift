@@ -52,62 +52,6 @@ func (r *ShiftRepository) CreateShift(ctx context.Context, shift model.Shift) (i
 	return id, nil
 }
 
-func (r *ShiftRepository) GetShifts(
-	ctx context.Context,
-	telegramID int64,
-) ([]model.Shift, error) {
-	query := `
-		SELECT
-			id,
-			telegram_id,
-			start_time,
-			end_time,
-			break_minutes,
-			hourly_rate
-		FROM shifts
-		WHERE telegram_id = $1
-		ORDER BY start_time DESC
-	`
-
-	rows, err := r.db.Query(ctx, query, telegramID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	shifts := make([]model.Shift, 0)
-
-	for rows.Next() {
-		var shift model.Shift
-		var breakMinutes int
-
-		err := rows.Scan(
-			&shift.ID,
-			&shift.TelegramID,
-			&shift.StartTime,
-			&shift.EndTime,
-			&breakMinutes,
-			&shift.HourlyRate,
-		)
-
-		if err != nil {
-			return nil, err
-		}
-
-		shift.StartTime = localTime(shift.StartTime)
-		shift.EndTime = localTime(shift.EndTime)
-		shift.Break = time.Duration(breakMinutes) * time.Minute
-
-		shifts = append(shifts, shift)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return shifts, nil
-}
-
 func (r *ShiftRepository) DeleteShift(
 	ctx context.Context,
 	id int,
@@ -208,6 +152,50 @@ func (r *ShiftRepository) GetShiftByID(
 	shift.Break = time.Duration(breakMinutes) * time.Minute
 
 	return &shift, nil
+}
+
+// HasOverlappingShift проверяет наличие пересекающихся
+// смен у конкретного пользователя.
+func (r *ShiftRepository) HasOverlappingShift(
+	ctx context.Context,
+	telegramID int64,
+	startTime time.Time,
+	endTime time.Time,
+	excludeID int,
+) (bool, error) {
+	ctx, cancel := context.WithTimeout(
+		ctx,
+		5*time.Second,
+	)
+	defer cancel()
+
+	query := `
+		SELECT EXISTS (
+			SELECT 1
+			FROM shifts
+			WHERE telegram_id = $1
+			  AND start_time < $3
+			  AND end_time > $2
+			  AND id <> $4
+		)
+	`
+
+	var exists bool
+
+	err := r.db.QueryRow(
+		ctx,
+		query,
+		telegramID,
+		startTime,
+		endTime,
+		excludeID,
+	).Scan(&exists)
+
+	if err != nil {
+		return false, err
+	}
+
+	return exists, nil
 }
 
 func localTime(t time.Time) time.Time {

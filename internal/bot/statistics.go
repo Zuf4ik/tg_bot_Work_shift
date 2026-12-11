@@ -122,13 +122,32 @@ func (b *Bot) handleIncomeEndDate(message *tgbotapi.Message) {
 		b.api.Send(tgbotapi.NewMessage(message.Chat.ID, "❌ Конечная дата раньше начальной. Введи конечную дату ещё раз."))
 		return
 	}
+
+	if end.Add(time.Nanosecond).Sub(start) > 366*24*time.Hour {
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Период статистики не может превышать 366 дней.\n"+
+				"Введи конечную дату ещё раз.",
+		))
+		return
+	}
+
 	delete(b.userStates, message.Chat.ID)
 	b.sendIncomeReport(message.Chat.ID, start, end)
 }
 
 func (b *Bot) sendIncomeReport(chatID int64, start, end time.Time) {
 
-	shifts, err := b.shiftService.GetShifts(context.Background(), chatID)
+	// Преобразуем включительную границу периода
+	// в исключительную для SQL-запроса.
+	endExclusive := end.Add(time.Nanosecond)
+
+	shifts, err := b.shiftService.GetShiftsByPeriod(
+		context.Background(),
+		chatID,
+		start,
+		endExclusive,
+	)
 	if err != nil {
 		log.Println("ошибка получения смен для отчёта:", err)
 		b.api.Send(tgbotapi.NewMessage(chatID, "❌ Не удалось сформировать отчёт о доходах."))
@@ -149,8 +168,19 @@ func (b *Bot) sendIncomeReport(chatID int64, start, end time.Time) {
 		salary, salaryErr := service.CalculateSalary(shift)
 		hours, hoursErr := service.CalculateHours(shift)
 		if salaryErr != nil || hoursErr != nil {
-			log.Printf("пропущена смена #%d при расчёте отчёта: salary=%v hours=%v", shift.ID, salaryErr, hoursErr)
-			continue
+			log.Printf(
+				"ошибка расчёта смены #%d: salary=%v hours=%v",
+				shift.ID,
+				salaryErr,
+				hoursErr,
+			)
+
+			b.api.Send(tgbotapi.NewMessage(
+				chatID,
+				"❌ Не удалось корректно рассчитать доход за период.",
+			))
+
+			return
 		}
 
 		// Получаем дополнительные работы для этой смены.

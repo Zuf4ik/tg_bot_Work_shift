@@ -4,13 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"math"
 	"strconv"
-	"strings"
-	"time"
-
+	"tg_bot/internal/validation"
 	"tg_bot/model"
 	"tg_bot/service"
+	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 )
@@ -41,44 +39,57 @@ func (b *Bot) sendShiftUpdatedMessage(
 }
 
 func (b *Bot) handleEditingStartTime(message *tgbotapi.Message) {
+	if message == nil || message.From == nil ||
+		message.Chat == nil {
+		return
+	}
+
+	if message.From.ID != message.Chat.ID {
+		return
+	}
+
 	startTime, err := parseTime(message.Text)
 	if err != nil {
 		msg := tgbotapi.NewMessage(
 			message.Chat.ID,
-			"Неверный формат времени.\n\nВведи время в формате ЧЧ:ММ, например: 10:00",
+			"Неверный формат времени.\n\n"+
+				"Введи время в формате ЧЧ:ММ, например: 10:00",
 		)
+
 		b.api.Send(msg)
 		return
 	}
 
 	state := b.userStates[message.Chat.ID]
 
-	shifts, err := b.shiftService.GetShifts(
-		context.Background(),
-		message.Chat.ID,
-	)
-	if err != nil {
+	// Защита от отсутствующего состояния.
+	if state == nil || state.ShiftID <= 0 {
 		b.api.Send(tgbotapi.NewMessage(
 			message.Chat.ID,
-			"Ошибка получения смены.",
+			"❌ Сессия редактирования завершена. Выбери смену заново.",
 		))
 		return
 	}
 
-	var oldShift *model.Shift
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+	defer cancel()
 
-	for i := range shifts {
-		if shifts[i].ID == state.ShiftID {
-			oldShift = &shifts[i]
-			break
-		}
-	}
+	// Получаем только нужную смену пользователя.
+	oldShift, err := b.shiftService.GetShiftByID(
+		ctx,
+		state.ShiftID,
+		message.From.ID,
+	)
 
-	if oldShift == nil {
+	if err != nil || oldShift == nil {
 		b.api.Send(tgbotapi.NewMessage(
 			message.Chat.ID,
-			"Смена не найдена.",
+			"❌ Не удалось получить смену.",
 		))
+
 		delete(b.userStates, message.Chat.ID)
 		return
 	}
@@ -89,10 +100,8 @@ func (b *Bot) handleEditingStartTime(message *tgbotapi.Message) {
 		return
 	}
 
-	// Получаем дату смены по времени Уфы.
 	shiftDate := oldShift.StartTime.In(loc)
 
-	// Объединяем дату смены с введённым временем.
 	state.StartTime = time.Date(
 		shiftDate.Year(),
 		shiftDate.Month(),
@@ -113,7 +122,9 @@ func (b *Bot) handleEditingStartTime(message *tgbotapi.Message) {
 
 	msg.ReplyMarkup = mainKeyboard()
 
-	b.api.Send(msg)
+	if _, err := b.api.Send(msg); err != nil {
+		log.Println("ошибка отправки сообщения:", err)
+	}
 }
 
 func (b *Bot) handleEditingEndTime(message *tgbotapi.Message) {
@@ -171,8 +182,6 @@ func (b *Bot) handleEditingEndTime(message *tgbotapi.Message) {
 			state.ShiftID,
 			msg.Text,
 		)
-
-		delete(b.userStates, message.Chat.ID)
 
 		delete(b.userStates, message.Chat.ID)
 		return
@@ -361,13 +370,12 @@ func (b *Bot) handleEditingBreak(message *tgbotapi.Message) {
 	)
 
 	delete(b.userStates, message.Chat.ID)
-
-	delete(b.userStates, message.Chat.ID)
 }
 
 func (b *Bot) handleEditingRate(message *tgbotapi.Message) {
-	rate, err := strconv.ParseFloat(strings.TrimSpace(message.Text), 64)
-	if err != nil || math.IsNaN(rate) || math.IsInf(rate, 0) || rate <= 0 || rate > 10000 {
+	rate, err := validation.ParseHourlyRate(message.Text)
+
+	if err != nil || rate <= 0 {
 		msg := tgbotapi.NewMessage(
 			message.Chat.ID,
 			"❌ Неверная ставка.\n\nВведи положительное число, например: 300",
@@ -376,7 +384,20 @@ func (b *Bot) handleEditingRate(message *tgbotapi.Message) {
 		return
 	}
 
-	state := b.userStates[message.Chat.ID]
+	state, exists := b.userStates[message.Chat.ID]
+
+	if !exists || state == nil || state.ShiftID <= 0 {
+		msg := tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Сессия редактирования завершена. Выбери смену заново.",
+		)
+
+		if _, err := b.api.Send(msg); err != nil {
+			log.Println("ошибка отправки сообщения:", err)
+		}
+
+		return
+	}
 
 	shift, err := b.shiftService.GetShiftByID(
 		context.Background(),
@@ -470,8 +491,6 @@ func (b *Bot) handleEditingRate(message *tgbotapi.Message) {
 		state.ShiftID,
 		msg.Text,
 	)
-
-	delete(b.userStates, message.Chat.ID)
 
 	delete(b.userStates, message.Chat.ID)
 }

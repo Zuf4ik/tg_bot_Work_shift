@@ -3,9 +3,9 @@ package bot
 import (
 	"context"
 	"log"
-	"math"
 	"strconv"
-	"strings"
+
+	"tg_bot/internal/validation"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 )
@@ -32,8 +32,9 @@ func (b *Bot) handleSetRate(message *tgbotapi.Message) {
 
 func (b *Bot) handleHourlyRate(message *tgbotapi.Message) {
 
-	rate, err := strconv.ParseFloat(strings.TrimSpace(message.Text), 64)
-	if err != nil || math.IsNaN(rate) || math.IsInf(rate, 0) || rate <= 0 || rate > 10000 {
+	rate, err := validation.ParseHourlyRate(message.Text)
+
+	if err != nil || rate <= 0 {
 		msg := tgbotapi.NewMessage(
 			message.Chat.ID,
 			"❌ Неверная ставка. Введи сумму больше 0 и не более 10000 ₽/час.",
