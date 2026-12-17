@@ -14,6 +14,7 @@ interface ShiftEditorProps {
   busy: boolean;
   onClose: () => void;
   onSave: (draft: ShiftDraft) => void;
+  onError: (message: string) => void;
 }
 
 function shiftToForm(shift: Shift | null, day: string) {
@@ -34,6 +35,7 @@ export function ShiftEditor({
   busy,
   onClose,
   onSave,
+  onError,
 }: ShiftEditorProps) {
   const initial = shiftToForm(editor.shift, editor.day);
 
@@ -43,14 +45,21 @@ export function ShiftEditor({
   const [breakMinutes, setBreakMinutes] = useState(
     initial.breakMinutes,
   );
-  const [error, setError] = useState('');
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (busy) return;
 
-    setError('');
+    if (!day || !start || !end || !breakMinutes.trim()) {
+      onError('Заполни все обязательные поля.');
+      return;
+    }
+
+    if (day < '2020-01-01' || day > '2036-12-31') {
+      onError('Дата смены должна быть в пределах 2020–2036 годов.');
+      return;
+    }
 
     const minutes = Number(breakMinutes);
 
@@ -59,13 +68,18 @@ export function ShiftEditor({
       minutes < 0 ||
       minutes > 360
     ) {
-      setError('Перерыв от 0 до 360 минут');
+      onError('Перерыв должен составлять от 0 до 360 минут.');
       return;
     }
 
     const endDay = end <= start
       ? moveDay(day, 1)
       : day;
+
+    if (endDay > '2036-12-31') {
+      onError('Дата окончания смены выходит за допустимый период.');
+      return;
+    }
 
     const startMinutes =
       Number(start.slice(0, 2)) * 60 +
@@ -78,13 +92,16 @@ export function ShiftEditor({
 
     const duration = endMinutes - startMinutes;
 
-    if (
-      duration < 1 ||
-      duration > 24 * 60 ||
-      duration <= minutes
-    ) {
-      setError(
-        'Длительность должна быть больше перерыва и не больше 24 часов',
+    if (duration < 1 || duration > 24 * 60) {
+      onError(
+        'Продолжительность смены должна быть от 1 минуты до 24 часов.',
+      );
+      return;
+    }
+
+    if (duration <= minutes) {
+      onError(
+        'Перерыв не может быть больше или равен продолжительности смены.',
       );
       return;
     }
@@ -116,6 +133,7 @@ export function ShiftEditor({
           </h2>
 
           <button
+            type="button"
             className="close-button"
             onClick={onClose}
             disabled={busy}
@@ -125,7 +143,7 @@ export function ShiftEditor({
           </button>
         </div>
 
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <label>
             Дата
 
@@ -178,6 +196,7 @@ export function ShiftEditor({
               type="number"
               min="0"
               max="360"
+              step="1"
               required
               disabled={busy}
               value={breakMinutes}
@@ -186,10 +205,6 @@ export function ShiftEditor({
               }
             />
           </label>
-
-          {error && (
-            <p className="form-error">{error}</p>
-          )}
 
           <button
             className="add-button"

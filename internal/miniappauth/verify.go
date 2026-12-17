@@ -46,7 +46,7 @@ func Verify(raw, botToken string, now time.Time, maxAge time.Duration) (User, er
 	}
 	keys := make([]string, 0, len(fields))
 	for k := range fields {
-		if k != "hash" && k != "signature" { // signature используется для проверки третьей стороной.
+		if k != "hash" {
 			keys = append(keys, k)
 		}
 	}

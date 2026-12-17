@@ -60,11 +60,105 @@ func TestVerify(t *testing.T) {
 	}
 }
 
-func TestSignatureExcluded(t *testing.T) {
+func TestSignatureIncluded(t *testing.T) {
 	now := time.Now()
-	v := url.Values{"user": {`{"id":1}`}, "auth_date": {fmt.Sprint(now.Unix())}}
+
+	const token = "123:test"
+
+	v := url.Values{
+		"user":      {`{"id":1}`},
+		"auth_date": {fmt.Sprint(now.Unix())},
+		"signature": {"sample-signature"},
+	}
+
+	raw := signedData(token, v)
+
+	user, err := Verify(raw, token, now, time.Hour)
+
+	if err != nil {
+		t.Fatalf("valid signature rejected: %v", err)
+	}
+
+	if user.ID != 1 {
+		t.Fatalf("unexpected user ID: %d", user.ID)
+	}
+}
+
+func TestSignatureTampered(t *testing.T) {
+	now := time.Now()
+
+	const token = "123:test"
+
+	v := url.Values{
+		"user":      {`{"id":1}`},
+		"auth_date": {fmt.Sprint(now.Unix())},
+		"signature": {"original-signature"},
+	}
+
+	raw := signedData(token, v)
+
+	tampered := strings.Replace(
+		raw,
+		"original-signature",
+		"modified-signature",
+		1,
+	)
+
+	if _, err := Verify(
+		tampered, token, now, time.Hour,
+	); err == nil {
+		t.Fatal("modified signature accepted")
+	}
+}
+
+func TestFutureAuthDate(t *testing.T) {
+	now := time.Now()
+
+	v := url.Values{
+		"user": {`{"id":1}`},
+		"auth_date": {
+			fmt.Sprint(now.Add(10 * time.Minute).Unix()),
+		},
+	}
+
 	raw := signedData("123:test", v)
-	if _, err := Verify(raw+"&signature=not-used-for-bot-token", "123:test", now, time.Hour); err != nil {
-		t.Fatalf("telegram third party signature should be excluded: %v", err)
+
+	if _, err := Verify(
+		raw, "123:test", now, time.Hour,
+	); err == nil {
+		t.Fatal("future auth_date accepted")
+	}
+}
+
+func TestInvalidUserID(t *testing.T) {
+	now := time.Now()
+
+	for _, id := range []int64{0, -1, -100} {
+		t.Run(fmt.Sprint(id), func(t *testing.T) {
+			v := url.Values{
+				"user": {
+					fmt.Sprintf(`{"id":%d}`, id),
+				},
+				"auth_date": {fmt.Sprint(now.Unix())},
+			}
+
+			raw := signedData("123:test", v)
+
+			if _, err := Verify(
+				raw, "123:test", now, time.Hour,
+			); err == nil {
+				t.Fatal("invalid user ID accepted")
+			}
+		})
+	}
+}
+
+func TestOversizedInitData(t *testing.T) {
+	raw := strings.Repeat("a", 16385)
+
+	if _, err := Verify(
+		raw, "123:test", time.Now(), time.Hour,
+	); err == nil {
+		t.Fatal("oversized initData accepted")
 	}
 }

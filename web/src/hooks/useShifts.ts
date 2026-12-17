@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-
+import { hasOverlappingShift } from '../utils/validation';
+import { moveMonth } from '../date';
 import { client } from '../api';
 
 import type {
@@ -7,6 +8,7 @@ import type {
   Shift,
   ShiftDraft,
   Summary,
+
 } from '../api';
 
 import type { Editor } from '../components/ShiftEditor';
@@ -37,6 +39,7 @@ export function useShifts(
 
   const demoMonths = useRef(new Map<string, Shift[]>());
   const demoNextId = useRef(900000);
+  const demoHourlyRate = useRef(300);
 
   function refresh() {
     setRevision((value) => value + 1);
@@ -63,12 +66,14 @@ export function useShifts(
             id: 0,
             first_name: 'Демо',
             username: '',
-            hourly_rate: 300,
+            hourly_rate: demoHourlyRate.current,
           });
 
           setShifts(sample);
           setSummary(demoSummary(month, sample));
           setLoadedMonth(month);
+
+
 
           return;
         }
@@ -125,11 +130,35 @@ export function useShifts(
       if (preview) {
         const targetMonth = draft.start_time.slice(0, 7);
 
+        // Проверяем также соседние месяцы,
+        // поскольку ночная смена может пересекать их границы.
+        const monthsToCheck = [
+          moveMonth(targetMonth, -1),
+          targetMonth,
+          moveMonth(targetMonth, 1),
+        ];
+
+        const existingShifts = monthsToCheck.flatMap((m) =>
+          demoMonths.current.get(m) ?? demoData(m),
+        );
+
+        if (
+          hasOverlappingShift(
+            existingShifts,
+            draft,
+            editor.shift?.id,
+          )
+        ) {
+          throw new Error(
+            'Эта смена пересекается с уже сохранённой сменой',
+          );
+        }
+
         const nextShift = toDemoShift(
           editor.shift?.id ?? ++demoNextId.current,
           draft,
           editor.shift?.hourly_rate ??
-            user?.hourly_rate ?? 300,
+          user?.hourly_rate ?? 300,
         );
 
         if (editor.shift) {
@@ -181,47 +210,95 @@ export function useShifts(
     }
   }
 
-  async function remove(shift: Shift): Promise<void> {
-    if (mutationLock.current) return;
+  async function remove(shift: Shift): Promise<boolean> {
+  if (mutationLock.current) return false;
 
-    const confirmed = window.confirm(
-      preview
-        ? 'Убрать демосмену?'
-        : 'Удалить эту смену? Действие необратимо.',
+  mutationLock.current = true;
+  setSaving(true);
+  setError('');
+
+  try {
+    if (preview) {
+      const targetMonth = dayInUfa(
+        shift.start_time,
+      ).slice(0, 7);
+
+      const entries =
+        demoMonths.current.get(targetMonth) ?? [];
+
+      demoMonths.current.set(
+        targetMonth,
+        entries.filter(
+          (item) => item.id !== shift.id,
+        ),
+      );
+    } else {
+      await client.remove(shift.id);
+    }
+
+    refresh();
+
+    return true;
+  } catch (e) {
+    setError(
+      e instanceof Error
+        ? e.message
+        : 'Не удалось удалить смену',
     );
 
-    if (!confirmed) return;
+    return false;
+  } finally {
+    mutationLock.current = false;
+    setSaving(false);
+  }
+}
+
+  async function updateRate(rate: number): Promise<boolean> {
+    if (mutationLock.current) return false;
+
+    if (
+      !Number.isFinite(rate) ||
+      rate <= 0 ||
+      rate > 10000
+    ) {
+      setError('Некорректная часовая ставка');
+      return false;
+    }
 
     mutationLock.current = true;
     setSaving(true);
     setError('');
 
     try {
+      let savedRate = rate;
+
       if (preview) {
-        const targetMonth = dayInUfa(
-          shift.start_time,
-        ).slice(0, 7);
-
-        const entries =
-          demoMonths.current.get(targetMonth) ?? [];
-
-        demoMonths.current.set(
-          targetMonth,
-          entries.filter(
-            (item) => item.id !== shift.id,
-          ),
-        );
+        demoHourlyRate.current = rate;
       } else {
-        await client.remove(shift.id);
+        const response = await client.updateRate(rate);
+        savedRate = response.hourly_rate;
       }
 
+      setUser((previous) =>
+        previous
+          ? {
+            ...previous,
+            hourly_rate: savedRate,
+          }
+          : previous,
+      );
+
       refresh();
+
+      return true;
     } catch (e) {
       setError(
         e instanceof Error
           ? e.message
-          : 'Не удалось удалить смену',
+          : 'Не удалось сохранить часовую ставку',
       );
+
+      return false;
     } finally {
       mutationLock.current = false;
       setSaving(false);
@@ -239,5 +316,6 @@ export function useShifts(
     save,
     remove,
     refresh,
+    updateRate,
   };
 }

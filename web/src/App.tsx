@@ -1,18 +1,25 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 
-import type { ShiftDraft } from './api';
+import type { Shift, ShiftDraft } from './api';
 import type { Editor } from './components/ShiftEditor';
+import type { Page } from './components/navigation/BottomNavigation';
 
-import { dayInUfa } from './date';
+import { dayInUfa, timeInUfa } from './date';
 
 import { AppHeader } from './components/AppHeader';
 import { Footer } from './components/Footer';
 import { DemoNotice } from './components/DemoNotice';
-import { ErrorMessage } from './components/ErrorMessage';
-import { MonthOverview } from './components/MonthOverview';
-import { ShiftCalendar } from './components/ShiftCalendar';
-import { ShiftList } from './components/ShiftList';
 import { ShiftEditor } from './components/ShiftEditor';
+
+import { ErrorModal } from './components/common/ErrorModal';
+import { ConfirmModal } from './components/common/ConfirmModal';
+import { Toast } from './components/common/Toast';
+
+import { BottomNavigation } from './components/navigation/BottomNavigation';
+
+import { CalendarPage } from './pages/CalendarPage';
+import { StatisticsPage } from './pages/StatisticsPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 import { useTelegram } from './hooks/useTelegram';
 import { useCalendar } from './hooks/useCalendar';
@@ -23,31 +30,25 @@ export default function App() {
   const calendar = useCalendar();
   const data = useShifts(calendar.month, preview);
 
+  const [page, setPage] = useState<Page>('calendar');
   const [editor, setEditor] = useState<Editor | null>(null);
 
-  const selectedShifts = useMemo(
-    () => data.shifts
-      .filter(
-        (shift) =>
-          dayInUfa(shift.start_time) === calendar.selectedDay,
-      )
-      .sort(
-        (a, b) => a.start_time.localeCompare(b.start_time),
-      ),
-    [data.shifts, calendar.selectedDay],
-  );
+  const [deleteTarget, setDeleteTarget] =
+    useState<Shift | null>(null);
 
-  const daysWithShifts = useMemo(
-    () => new Set(
-      data.shifts.map(
-        (shift) => dayInUfa(shift.start_time),
-      ),
-    ),
-    [data.shifts],
-  );
+  const [toast, setToast] = useState('');
+  const [editorError, setEditorError] = useState('');
+
+  const closeToast = useCallback(() => {
+    setToast('');
+  }, []);
 
   async function handleSave(draft: ShiftDraft) {
     if (!editor || data.saving) return;
+
+    setToast('');
+
+    const editing = editor.shift !== null;
 
     const success = await data.save(editor, draft);
 
@@ -59,6 +60,40 @@ export default function App() {
     calendar.setSelectedDay(targetDay);
 
     setEditor(null);
+
+    setToast(
+      editing
+        ? 'Смена успешно изменена'
+        : 'Смена успешно добавлена',
+    );
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget || data.saving) return;
+
+    setToast('');
+
+    const success = await data.remove(deleteTarget);
+
+    setDeleteTarget(null);
+
+    if (success) {
+      setToast('Смена успешно удалена');
+    }
+  }
+
+  async function handleUpdateRate(
+    rate: number,
+  ): Promise<boolean> {
+    setToast('');
+
+    const success = await data.updateRate(rate);
+
+    if (success) {
+      setToast('Часовая ставка сохранена');
+    }
+
+    return success;
   }
 
   function handleChangeMonth(delta: number) {
@@ -68,77 +103,104 @@ export default function App() {
     setEditor(null);
   }
 
+  function handleChangePage(nextPage: Page) {
+    if (data.saving || editor || deleteTarget) return;
+
+    setPage(nextPage);
+  }
+
   return (
     <div className="app-shell">
       <AppHeader firstName={data.user?.first_name} />
 
       {preview && <DemoNotice />}
 
-      <ErrorMessage
-        message={data.error}
-        onClose={() => data.setError('')}
-      />
+      <main>
+        {page === 'calendar' && (
+          <CalendarPage
+            calendar={calendar}
+            data={data}
+            preview={preview}
+            onEdit={setEditor}
+            onChangeMonth={handleChangeMonth}
+            onDelete={setDeleteTarget}
+          />
+        )}
 
-      <MonthOverview
-        month={calendar.month}
-        summary={data.summary}
-      />
+        {page === 'statistics' && (
+          <StatisticsPage
+            month={calendar.month}
+            summary={data.summary}
+            loading={data.loading}
+            onChangeMonth={handleChangeMonth}
+          />
+        )}
 
-      <ShiftCalendar
-        month={calendar.month}
-        selectedDay={calendar.selectedDay}
-        today={calendar.today}
-        daysWithShifts={daysWithShifts}
-        onSelectDay={(day) => {
-          if (!data.saving) calendar.setSelectedDay(day);
-        }}
-        onChangeMonth={handleChangeMonth}
-      />
-
-      <ShiftList
-        selectedDay={calendar.selectedDay}
-        shifts={selectedShifts}
-        loading={data.loading}
-        canAdd={
-          Boolean(data.user?.hourly_rate) &&
-          !data.saving &&
-          !data.loading
-        }
-        showRateHint={
-          !preview &&
-          data.user !== null &&
-          data.user.hourly_rate <= 0
-        }
-        onAdd={() => {
-          if (!data.saving) {
-            setEditor({
-              shift: null,
-              day: calendar.selectedDay,
-            });
-          }
-        }}
-        onEdit={(shift) => {
-          if (!data.saving) {
-            setEditor({
-              shift,
-              day: calendar.selectedDay,
-            });
-          }
-        }}
-        onDelete={(shift) => void data.remove(shift)}
-      />
+        {page === 'settings' && (
+          <SettingsPage
+            user={data.user}
+            preview={preview}
+            saving={data.saving}
+            onUpdateRate={handleUpdateRate}
+          />
+        )}
+      </main>
 
       <Footer />
+
+      <BottomNavigation
+        page={page}
+        disabled={
+          data.saving ||
+          editor !== null ||
+          deleteTarget !== null
+        }
+        onChange={handleChangePage}
+      />
 
       {editor && (
         <ShiftEditor
           key={`${editor.shift?.id ?? 'new'}-${editor.day}`}
           editor={editor}
           busy={data.saving}
-          onClose={() => setEditor(null)}
+          onClose={() => {
+            if (!data.saving) {
+              setEditor(null);
+            }
+          }}
           onSave={handleSave}
+          onError={setEditorError}
         />
       )}
+
+      {deleteTarget && !data.error && (
+        <ConfirmModal
+          title="Удалить смену?"
+          message={
+            `Смена за ${dayInUfa(deleteTarget.start_time)}\n` +
+            `${timeInUfa(deleteTarget.start_time)} — ` +
+            `${timeInUfa(deleteTarget.end_time)}\n\n` +
+            'Это действие нельзя отменить.'
+          }
+          confirmText="Удалить"
+          busy={data.saving}
+          onConfirm={() => void handleDelete()}
+          onClose={() => setDeleteTarget(null)}
+        />
+      )}
+
+      <ErrorModal
+        message={editorError || data.error}
+        onClose={() => {
+          setEditorError('');
+          data.setError('');
+        }}
+      />
+
+      <Toast
+        message={toast}
+        onClose={closeToast}
+      />
     </div>
   );
 }

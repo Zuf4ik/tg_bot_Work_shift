@@ -1,0 +1,60 @@
+.app-shell {
+  padding-bottom: calc(105px + env(safe-area-inset-bottom));
+}
+
+.bottom-navigation {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: min(100%, 520px);
+
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+
+  padding: 10px 12px;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+
+  background: #121c2cf5;
+  backdrop-filter: blur(16px);
+
+  border-top: 1px solid #29364b;
+  border-radius: 20px 20px 0 0;
+
+  z-index: 8;
+}
+
+.navigation-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+  padding: 8px 4px;
+
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+
+  color: #8898ad;
+  font-size: 11px;
+  font-weight: 600;
+
+  transition: background .2s, color .2s;
+}
+
+.navigation-item.active {
+  color: #70e8b8;
+  background: #70e8b810;
+}
+
+.navigation-item:not(:disabled):hover {
+  background: #ffffff08;
+}
+
+.navigation-item:focus-visible {
+  outline: 2px solid #70e8b8;
+  outline-offset: 2px;
+}

@@ -126,8 +126,8 @@ func main() {
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 * 1024,
 	}
-
 	if err := server.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func updateShiftHandler(shiftService *service.ShiftService) http.HandlerFunc {
 
 		var req createShiftRequest
 
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "invalid JSON", http.StatusBadRequest)
@@ -357,7 +357,7 @@ func createShiftHandler(shiftService *service.ShiftService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req createShiftRequest
 
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "invalid JSON", http.StatusBadRequest)

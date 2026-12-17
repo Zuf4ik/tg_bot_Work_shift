@@ -1,0 +1,139 @@
+.app-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+
+  width: min(calc(100% - 32px), 390px);
+  max-height: calc(100dvh - 40px);
+
+  background: #172234;
+  color: #f3f6ff;
+
+  border: 1px solid #34455d;
+  border-radius: 22px;
+  box-shadow: 0 20px 70px #0006;
+
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.app-modal::backdrop {
+  background: #03070ed1;
+  backdrop-filter: blur(4px);
+}
+
+.app-modal-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 26px 22px 22px;
+}
+
+.app-modal-icon {
+  display: grid;
+  place-items: center;
+
+  width: 58px;
+  height: 58px;
+
+  border-radius: 50%;
+  background: #eab30816;
+  color: #f4c45c;
+}
+
+.app-modal--error .app-modal-icon {
+  color: #f87171;
+  background: #ef44441a;
+}
+
+.app-modal--success .app-modal-icon {
+  color: #70e8b8;
+  background: #70e8b81a;
+}
+
+.app-modal h2 {
+  margin: 0;
+  font-size: 19px;
+  text-align: center;
+}
+
+.app-modal-message {
+  margin: 0 0 6px;
+  color: #a4b3c8;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.modal-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.modal-button {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 16px;
+
+  border: none;
+  border-radius: 12px;
+
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+
+  transition: opacity .15s, transform .15s;
+}
+
+.modal-button-primary {
+  background: #70e8b8;
+  color: #09241d;
+}
+
+.modal-button-secondary {
+  background: #29364b;
+  color: #f3f6ff;
+}
+
+.modal-button-danger {
+  background: #d84545;
+  color: #fff;
+}
+
+.modal-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.modal-button:focus-visible {
+  outline: 2px solid #70e8b8;
+  outline-offset: 3px;
+}
+
+.modal-button:not(:disabled):active {
+  transform: scale(.97);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-modal[open] {
+    animation: modal-enter .18s ease-out;
+  }
+
+  @keyframes modal-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(.97);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+}

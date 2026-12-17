@@ -417,13 +417,52 @@ func (a *miniAppAPI) summary(w http.ResponseWriter, r *http.Request) {
 
 // registerMiniAppRoutes не публикует старый API_KEY API в браузер.
 // Для Mini App используем проверку Telegram initData и идентификатор из него.
-func registerMiniAppRoutes(mux *http.ServeMux, botToken string, a miniAppAPI) error {
+func registerMiniAppRoutes(
+	mux *http.ServeMux,
+	botToken string,
+	a miniAppAPI,
+) error {
 	if botToken == "" {
-		return fmt.Errorf("BOT_TOKEN не задан: Mini App API не может быть включён")
+		return fmt.Errorf(
+			"BOT_TOKEN не задан: Mini App API не может быть включён",
+		)
 	}
-	mux.Handle("/api/miniapp/me", miniAppAuth(http.HandlerFunc(a.me), botToken))
-	mux.Handle("/api/miniapp/shifts", miniAppAuth(http.HandlerFunc(a.shiftsCollection), botToken))
-	mux.Handle("/api/miniapp/shifts/{id}", miniAppAuth(http.HandlerFunc(a.shiftByID), botToken))
-	mux.Handle("/api/miniapp/summary", miniAppAuth(http.HandlerFunc(a.summary), botToken))
+
+	limits := newAPIRateLimits()
+
+	protect := func(handler http.HandlerFunc) http.Handler {
+		return limits.globalMiddleware(
+			miniAppAuth(
+				limits.userMiddleware(handler),
+				botToken,
+			),
+		)
+	}
+
+	mux.Handle(
+		"/api/miniapp/me",
+		protect(a.me),
+	)
+
+	mux.Handle(
+		"/api/miniapp/shifts",
+		protect(a.shiftsCollection),
+	)
+
+	mux.Handle(
+		"/api/miniapp/shifts/{id}",
+		protect(a.shiftByID),
+	)
+
+	mux.Handle(
+		"/api/miniapp/summary",
+		protect(a.summary),
+	)
+
+	mux.Handle(
+		"/api/miniapp/settings/rate",
+		protect(a.updateRate),
+	)
+
 	return nil
 }
