@@ -25,10 +25,63 @@ import { useTelegram } from './hooks/useTelegram';
 import { useCalendar } from './hooks/useCalendar';
 import { useShifts } from './hooks/useShifts';
 
+
 export default function App() {
-  const { preview } = useTelegram();
+  const { preview, canAccess } = useTelegram();
+
+  if (!canAccess) {
+    return (
+      <div className="app-shell">
+        <main
+          style={{
+            padding: '32px 20px',
+            textAlign: 'center',
+          }}
+        >
+          <h1>WorkShift</h1>
+
+          <h2>Требуется авторизация</h2>
+
+          <p>
+            Откройте WorkShift через Telegram,
+            чтобы получить доступ к своим сменам
+            и статистике заработка.
+          </p>
+
+          <p>
+            <a href="https://t.me/Zuf4ik_bot">
+              Открыть Telegram-бота
+            </a>
+          </p>
+
+          <p>
+            <a href="/?demo=1">
+              Посмотреть демоверсию
+            </a>
+          </p>
+
+          <p>
+            В демоверсии используются
+            исключительно вымышленные данные.
+          </p>
+        </main>
+
+        <Footer />
+      </div>
+    );
+  }
+
+  return <AppContent preview={preview} />;
+}
+
+function AppContent({
+  preview,
+}: {
+  preview: boolean;
+}) {
   const calendar = useCalendar();
   const data = useShifts(calendar.month, preview);
+
 
   const [page, setPage] = useState<Page>('calendar');
   const [editor, setEditor] = useState<Editor | null>(null);
