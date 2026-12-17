@@ -1,0 +1,9 @@
+.app-shell{width:min(100%,520px); margin:0 auto; padding:24px 18px max(50px,env(safe-area-inset-bottom)); min-height:100vh}
+.app-header,.brand,.section-title,.month-controls,.stats-head,.stats-line,.shift-card,.stats-grid,.shift-side,.error {display:flex;align-items:center}
+.app-header,.stats-head,.stats-line,.section-title {justify-content:space-between}
+.brand{gap:11px}
+.brand-icon{width:39px;height:39px;display:grid;place-items:center;border-radius:13px;font-size:23px;font-weight:800;color:#0c1a21;background:linear-gradient(145deg,#86f5b2,#3ed5a3);box-shadow:0 6px 24px #2fd0a530}
+.brand-name{font-size:17px;font-weight:800;letter-spacing:-.4px}
+.brand-caption{color:#8e9ab0;font-size:11px;margin-top:3px}
+.avatar{background:#263b44;border:1px solid #3c5960;border-radius:50%;width:35px;height:35px;display:grid;place-items:center;color:#8cf0bc;font-weight:700}
+.welcome{margin:33px 0 22px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:1.55px;color:#67d8af}.welcome h1{font-size:29px;letter-spacing:-.9px;line-height:1.2;margin:8px 0}.welcome p{color:#96a4b9;margin:6px 0;font-size:14px}

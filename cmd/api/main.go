@@ -61,6 +61,20 @@ func main() {
 	shiftRepo := repository.NewShiftRepository(db)
 	shiftService := service.NewShiftService(shiftRepo)
 
+	// Регистрируем защищённые маршруты Telegram Mini App.
+	if err := registerMiniAppRoutes(
+		http.DefaultServeMux,
+		config.GetBotToken(),
+		miniAppAPI{
+			shifts:   shiftService,
+			users:    repository.NewUserRepository(db),
+			extras:   repository.NewExtraRepository(db),
+			calendar: repository.NewCalendarRepository(db),
+		},
+	); err != nil {
+		log.Fatal(err)
+	}
+
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("OK"))
 	})
@@ -105,41 +119,101 @@ func main() {
 
 	log.Println("API запущен на 127.0.0.1:8080")
 
-	if err := http.ListenAndServe("127.0.0.1:8080", nil); err != nil {
+	server := &http.Server{
+		Addr:              "127.0.0.1:8080",
+		Handler:           http.DefaultServeMux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 * 1024,
+	}
+	if err := server.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func getShiftsHandler(shiftService *service.ShiftService) http.HandlerFunc {
+func getShiftsHandler(
+	shiftService *service.ShiftService,
+) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		log.Println("GET /api/shifts")
-		telegramIDText := r.URL.Query().Get("telegram_id")
+		query := r.URL.Query()
 
-		if telegramIDText == "" {
-			http.Error(w, "telegram_id is required", http.StatusBadRequest)
-			return
-		}
+		telegramID, err := strconv.ParseInt(
+			query.Get("telegram_id"),
+			10,
+			64,
+		)
 
-		telegramID, err := strconv.ParseInt(telegramIDText, 10, 64)
 		if err != nil || telegramID <= 0 {
-			http.Error(w, "invalid telegram_id", http.StatusBadRequest)
+			http.Error(
+				w,
+				"invalid telegram_id",
+				http.StatusBadRequest,
+			)
 			return
 		}
 
-		shifts, err := shiftService.GetShifts(
+		limit := repository.DefaultPageSize
+		offset := 0
+
+		if value := query.Get("limit"); value != "" {
+			limit, err = strconv.Atoi(value)
+
+			if err != nil ||
+				limit <= 0 ||
+				limit > repository.MaxPageSize {
+				http.Error(
+					w,
+					"limit must be between 1 and 100",
+					http.StatusBadRequest,
+				)
+				return
+			}
+		}
+
+		if value := query.Get("offset"); value != "" {
+			offset, err = strconv.Atoi(value)
+
+			if err != nil ||
+				offset < 0 ||
+				offset > repository.MaxPageOffset {
+				http.Error(
+					w,
+					"offset must be between 0 and 10000",
+					http.StatusBadRequest,
+				)
+				return
+			}
+		}
+
+		shifts, err := shiftService.GetShiftsPaginated(
 			r.Context(),
 			telegramID,
+			limit,
+			offset,
 		)
+
 		if err != nil {
-			http.Error(w, "failed to get shifts", http.StatusInternalServerError)
+			log.Println("ошибка получения истории смен:", err)
+
+			http.Error(
+				w,
+				"failed to get shifts",
+				http.StatusInternalServerError,
+			)
 			return
 		}
 
-		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set(
+			"Content-Type",
+			"application/json",
+		)
+
+		w.Header().Set("Cache-Control", "no-store")
 
 		if err := json.NewEncoder(w).Encode(shifts); err != nil {
-			http.Error(w, "failed to encode response", http.StatusInternalServerError)
-			return
+			log.Println("ошибка записи ответа:", err)
 		}
 	}
 }
@@ -208,7 +282,7 @@ func updateShiftHandler(shiftService *service.ShiftService) http.HandlerFunc {
 
 		var req createShiftRequest
 
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "invalid JSON", http.StatusBadRequest)
@@ -283,7 +357,7 @@ func createShiftHandler(shiftService *service.ShiftService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req createShiftRequest
 
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "invalid JSON", http.StatusBadRequest)

@@ -1,0 +1,46 @@
+.statistics-page {
+  margin-top: 24px;
+}
+
+.statistics-details {
+  padding: 18px;
+
+  background: #131e30;
+  border: 1px solid #253448;
+  border-radius: 18px;
+}
+
+.statistics-details h3 {
+  margin: 20px 0 12px;
+  font-size: 15px;
+}
+
+.statistics-details h3:first-child {
+  margin-top: 0;
+}
+
+.statistics-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+
+  padding: 13px 0;
+
+  border-bottom: 1px solid #29364b;
+  font-size: 13px;
+  color: #96a4b9;
+}
+
+.statistics-row strong {
+  color: #f3f6ff;
+  text-align: right;
+}
+
+.statistics-total strong {
+  color: #70e8b8;
+}
+
+.statistics-row:last-child {
+  border-bottom: 0;
+}

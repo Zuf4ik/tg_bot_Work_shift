@@ -199,19 +199,21 @@ func TestCalculateSalaryNightBoundary(t *testing.T) {
 }
 
 func TestCalculateSalaryBreakEqualsShiftDuration(t *testing.T) {
+	start := time.Date(
+		2026, 12, 12, 9, 0, 0, 0, time.UTC,
+	)
+
 	shift := model.Shift{
-		StartTime:  time.Date(2026, 9, 28, 10, 0, 0, 0, time.Local),
-		EndTime:    time.Date(2026, 9, 28, 18, 0, 0, 0, time.Local),
-		Break:      8 * time.Hour,
+		StartTime:  start,
+		EndTime:    start.Add(4 * time.Hour),
+		Break:      4 * time.Hour,
 		HourlyRate: 250,
 	}
 
-	salary, err := CalculateSalary(shift)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if math.Abs(salary) > 0.001 {
-		t.Errorf("ожидалась зарплата 0.00, получено %.2f", salary)
+	_, err := CalculateSalary(shift)
+
+	if err == nil {
+		t.Fatal("ожидалась ошибка: перерыв равен длительности смены")
 	}
 }
 
@@ -323,6 +325,56 @@ func TestCalculateSalaryRejectsNonFiniteRate(t *testing.T) {
 		shift := model.Shift{StartTime: at, EndTime: at.Add(8 * time.Hour), HourlyRate: rate}
 		if _, err := CalculateSalary(shift); err == nil {
 			t.Errorf("неконечная ставка %v должна отклоняться", rate)
+		}
+	}
+}
+
+func TestCalculateSalaryAcrossAllIntervals(t *testing.T) {
+	location := time.FixedZone("Ufa", 5*60*60)
+
+	start := time.Date(
+		2026, 12, 12, 20, 0, 0, 0, location,
+	)
+
+	shift := model.Shift{
+		StartTime:  start,
+		EndTime:    start.Add(12 * time.Hour),
+		Break:      time.Hour,
+		HourlyRate: 250,
+	}
+
+	got, err := CalculateSalary(shift)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const want = 3375.0
+
+	if got < want-0.01 || got > want+0.01 {
+		t.Errorf("got = %.2f, want = %.2f", got, want)
+	}
+}
+
+func BenchmarkCalculateSalary(b *testing.B) {
+	start := time.Date(
+		2026, 12, 12, 20, 0, 0, 0, time.UTC,
+	)
+
+	shift := model.Shift{
+		StartTime:  start,
+		EndTime:    start.Add(24 * time.Hour),
+		Break:      time.Hour,
+		HourlyRate: 250,
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+
+	for b.Loop() {
+		_, err := CalculateSalary(shift)
+
+		if err != nil {
+			b.Fatal(err)
 		}
 	}
 }

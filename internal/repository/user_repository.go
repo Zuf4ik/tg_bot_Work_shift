@@ -2,6 +2,9 @@ package repository
 
 import (
 	"context"
+	"errors"
+
+	"tg_bot/internal/validation"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -21,6 +24,14 @@ func (r *UserRepository) SetHourlyRate(
 	telegramID int64,
 	hourlyRate float64,
 ) error {
+	if telegramID <= 0 {
+		return errors.New("некорректный Telegram ID")
+	}
+
+	if err := validation.HourlyRate(hourlyRate); err != nil {
+		return err
+	}
+
 	query := `
 		INSERT INTO users (telegram_id, hourly_rate)
 		VALUES ($1, $2)

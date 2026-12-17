@@ -1,0 +1,15 @@
+export interface Shift {
+  id: number;
+  start_time: string;
+  end_time: string;
+  break_minutes: number;
+  hourly_rate: number;
+  hours: number;
+  salary: number;
+}
+
+export interface ShiftDraft {
+  start_time: string;
+  end_time: string;
+  break_minutes: number;
+}

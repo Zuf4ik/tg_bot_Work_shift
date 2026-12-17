@@ -1,0 +1,12 @@
+@import './global.css';
+@import './layout.css';
+@import './overview.css';
+@import './calendar.css';
+@import './shifts.css';
+@import './editor.css';
+@import './responsive.css';
+@import './navigation.css';
+@import './settings.css';
+@import './statistics.css';
+@import './modal.css';
+@import './toast.css';

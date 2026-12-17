@@ -1,0 +1,154 @@
+.settings-page {
+  margin-top: 24px;
+}
+
+.settings-profile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  padding: 20px;
+  background: #131e30;
+  border: 1px solid #253448;
+  border-radius: 18px;
+}
+
+.settings-avatar {
+  display: grid;
+  place-items: center;
+
+  width: 52px;
+  height: 52px;
+
+  border-radius: 16px;
+  background: #70e8b81a;
+  color: #70e8b8;
+
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.settings-profile strong {
+  font-size: 17px;
+}
+
+.settings-profile p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #8898ad;
+}
+
+.settings-heading {
+  margin: 26px 4px 10px;
+
+  color: #8898ad;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .8px;
+  text-transform: uppercase;
+}
+
+.settings-group {
+  padding: 0 15px;
+
+  background: #131e30;
+  border: 1px solid #253448;
+  border-radius: 16px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+  min-height: 60px;
+  padding: 14px 0;
+
+  border-bottom: 1px solid #29364b;
+}
+
+.settings-row:last-child {
+  border-bottom: 0;
+}
+
+.settings-row strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-row small {
+  display: block;
+  margin-top: 5px;
+  color: #8898ad;
+  font-size: 11px;
+}
+
+.settings-row span,
+.settings-row a {
+  color: #70e8b8;
+  font-size: 13px;
+  text-align: right;
+  text-decoration: none;
+}
+
+
+.rate-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 0;
+}
+
+.rate-settings label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f3f6ff;
+}
+
+.rate-input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 12px 14px;
+  background: #0e1929;
+  border: 1px solid #3b5064;
+  border-radius: 12px;
+}
+
+.rate-input input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f3f6ff;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.rate-input:focus-within {
+  border-color: #70e8b8;
+}
+
+.rate-input span {
+  color: #70e8b8;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.rate-settings .hint {
+  margin: 0;
+}
+
+.rate-settings .add-button {
+  margin-top: 0;
+}
+
+.settings-success {
+  color: #70e8b8;
+  font-size: 12px;
+  margin: 0;
+}

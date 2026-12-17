@@ -179,8 +179,23 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 
 		ctx := context.Background()
 
-		// Получаем смены пользователя.
-		shifts, err := b.shiftService.GetShifts(ctx, chatID)
+		// Получаем смены только за выбранный день.
+		dayStart := time.Date(
+			date.Year(),
+			date.Month(),
+			date.Day(),
+			0, 0, 0, 0,
+			date.Location(),
+		)
+
+		dayEnd := dayStart.AddDate(0, 0, 1)
+
+		shifts, err := b.shiftService.GetShiftsByPeriod(
+			ctx,
+			chatID,
+			dayStart,
+			dayEnd,
+		)
 		if err != nil {
 			log.Println("ошибка получения смен:", err)
 			b.answerCallback(callback.ID, "Не удалось загрузить смены")
@@ -188,7 +203,7 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 		}
 
 		// Оставляем смены только выбранного дня.
-		dayShifts := calendarShiftsForDay(shifts, date)
+		dayShifts := shifts
 
 		// Создаём кнопки для каждой найденной смены.
 		keyboard := buildCalendarDayKeyboardForMode(date, dayShifts, mode)
@@ -283,8 +298,16 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 
 	ctx := context.Background()
 
-	// Получаем смены пользователя один раз.
-	shifts, err := b.shiftService.GetShifts(ctx, chatID)
+	// Получаем смены выбранного месяца.
+	monthStart := calendarMonthStart(month)
+	monthEnd := monthStart.AddDate(0, 1, 0)
+
+	shifts, err := b.shiftService.GetShiftsByPeriod(
+		ctx,
+		chatID,
+		monthStart,
+		monthEnd,
+	)
 	if err != nil {
 		log.Println("ошибка загрузки смен:", err)
 		b.answerCallback(callback.ID, "Не удалось загрузить смены")

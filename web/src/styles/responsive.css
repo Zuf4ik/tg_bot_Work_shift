@@ -1,0 +1,10 @@
+@media (min-width:600px){.app-shell{padding-top:35px}.modal-backdrop{align-items:center}.editor{border-radius:20px}}
+/* Вариант №2: короткая сводка и календарь сразу на главном экране. */
+.app-shell { padding-top: max(18px, env(safe-area-inset-top)); }
+.app-header { margin-bottom: 16px; }
+.stats-card { margin-bottom: 16px; }
+.salary { margin: 11px 0 15px; }
+.stat-grid { gap: 12px; margin-top: 15px; padding-top: 15px; }
+.calendar-panel { padding-top: 17px; }
+.shifts-section { margin-top: 19px; }
+@media (min-width: 600px) { .app-shell { padding-top: 28px; } }

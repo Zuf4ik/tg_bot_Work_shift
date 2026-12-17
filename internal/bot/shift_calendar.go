@@ -48,10 +48,15 @@ func (b *Bot) handleShiftCalendarForMode(
 
 	ctx := context.Background()
 
-	// Получаем все смены пользователя один раз.
-	shifts, err := b.shiftService.GetShifts(
+	// Получаем смены только за выбранный месяц.
+	monthStart := calendarMonthStart(month)
+	monthEnd := monthStart.AddDate(0, 1, 0)
+
+	shifts, err := b.shiftService.GetShiftsByPeriod(
 		ctx,
 		message.Chat.ID,
+		monthStart,
+		monthEnd,
 	)
 	if err != nil {
 		log.Println("ошибка загрузки смен:", err)
