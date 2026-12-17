@@ -351,6 +351,62 @@ func TestMiniAppHTTPIsolation(t *testing.T) {
 		}
 	})
 
+	t.Run("SummaryWithExtrasIsolation", func(t *testing.T) {
+		extraRepo := repository.NewExtraRepository(pool)
+
+		if err := extraRepo.AddExtra(
+			ctx, userA, idA, repository.ExtraUnloading,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := extraRepo.AddExtra(
+			ctx, userB, idB, repository.ExtraDelivery,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, user := range []struct {
+			auth   string
+			salary float64
+			target int64
+		}{
+			{authA, 2500, userB},
+			{authB, 4200, userA},
+		} {
+			path := fmt.Sprintf(
+				"/api/miniapp/summary?month=%s&telegram_id=%d",
+				month, user.target,
+			)
+
+			rec := request(
+				t, http.MethodGet,
+				path, user.auth, "",
+				http.StatusOK,
+			)
+
+			var summary miniAppSummary
+
+			if err := json.Unmarshal(
+				rec.Body.Bytes(), &summary,
+			); err != nil {
+				t.Fatal(err)
+			}
+
+			if summary.Salary != user.salary {
+				t.Fatalf(
+					"ожидалась зарплата %.2f, получена %.2f",
+					user.salary,
+					summary.Salary,
+				)
+			}
+
+			if summary.WorkedHours != 8 {
+				t.Fatal("дополнительные работы изменили часы")
+			}
+		}
+	})
+
 	t.Run("HourlyRateIsolation", func(t *testing.T) {
 		path := fmt.Sprintf(
 			"/api/miniapp/settings/rate?telegram_id=%d",

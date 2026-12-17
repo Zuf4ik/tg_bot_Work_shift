@@ -222,6 +222,91 @@ func TestShiftUserIsolation(t *testing.T) {
 		}
 	})
 
+	t.Run("ExtrasIsolation", func(t *testing.T) {
+		extraRepo := NewExtraRepository(pool)
+
+		check := func(userID int64, shiftID int, want ...ExtraType) {
+			t.Helper()
+
+			got, err := extraRepo.GetExtras(ctx, userID, shiftID)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if len(got) != len(want) {
+				t.Fatalf("got %v, want %v", got, want)
+			}
+
+			for i := range want {
+				if got[i] != want[i] {
+					t.Fatalf("got %v, want %v", got, want)
+				}
+			}
+		}
+
+		// Добавляем работы к собственным сменам.
+		if err := extraRepo.AddExtra(
+			ctx, userA, idA, ExtraUnloading,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := extraRepo.AddExtra(
+			ctx, userB, idB, ExtraDelivery,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		check(userA, idA, ExtraUnloading)
+		check(userB, idB, ExtraDelivery)
+
+		// Чужие дополнительные работы недоступны.
+		check(userA, idB)
+		check(userB, idA)
+
+		// Запрещаем добавление работы к чужой смене.
+		if err := extraRepo.AddExtra(
+			ctx, userA, idB, ExtraTrash,
+		); err == nil {
+			t.Fatal("удалось добавить работу к чужой смене")
+		}
+
+		// Запрещаем удаление чужой работы.
+		if err := extraRepo.DeleteExtra(
+			ctx, userA, idB, ExtraDelivery,
+		); err == nil {
+			t.Fatal("удалось удалить чужую работу")
+		}
+
+		// Запрещаем повторное начисление доплаты.
+		if err := extraRepo.AddExtra(
+			ctx, userA, idA, ExtraUnloading,
+		); err == nil {
+			t.Fatal("удалось добавить повторную работу")
+		}
+
+		// Запрещаем неизвестные типы работ.
+		if err := extraRepo.AddExtra(
+			ctx, userA, idA, ExtraType("invalid"),
+		); err == nil {
+			t.Fatal("принят неизвестный тип работы")
+		}
+
+		// Проверяем сохранность данных.
+		check(userA, idA, ExtraUnloading)
+		check(userB, idB, ExtraDelivery)
+
+		// Собственную работу удалять разрешено.
+		if err := extraRepo.DeleteExtra(
+			ctx, userA, idA, ExtraUnloading,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		check(userA, idA)
+		check(userB, idB, ExtraDelivery)
+	})
+
 	t.Run("OverlapIsolation", func(t *testing.T) {
 		exists, err := repo.HasOverlappingShift(
 			ctx, userA, start, end, idA,
