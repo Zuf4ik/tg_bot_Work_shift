@@ -193,6 +193,7 @@ func (b *Bot) handleEditingEndTime(message *tgbotapi.Message) {
 
 	shift.Break = oldShift.Break
 	shift.HourlyRate = oldShift.HourlyRate
+	shift.PayBands = oldShift.PayBands
 	shift.Timezone = oldShift.Timezone
 
 	// Проверяем новую смену перед сохранением.

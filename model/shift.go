@@ -6,6 +6,8 @@ import (
 )
 
 type Shift struct {
+	PayBands string `json:"-"`
+
 	ID         int
 	TelegramID int64
 	StartTime  time.Time

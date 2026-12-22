@@ -297,7 +297,9 @@ func (a *miniAppAPI) shiftsCollection(
 		}
 
 		shift.ID = id
-
+		if stored, loadErr := a.shifts.GetShiftByID(r.Context(), id, userID); loadErr == nil && stored != nil {
+			shift = *stored
+		}
 		view, err := toMiniAppShift(shift)
 		if err != nil {
 			http.Error(w, "failed to calculate shift",
@@ -359,6 +361,7 @@ func (a *miniAppAPI) shiftByID(w http.ResponseWriter, r *http.Request) {
 			miniAppShiftError(w, err)
 			return
 		}
+		updated.PayBands = existing.PayBands
 		view, err := toMiniAppShift(updated)
 		if err != nil {
 			http.Error(w, "failed to calculate shift", http.StatusInternalServerError)
@@ -387,6 +390,8 @@ func miniAppShiftError(w http.ResponseWriter, err error) {
 }
 
 type miniAppSummary struct {
+	Payroll *service.PayReport `json:"payroll,omitempty"`
+
 	Month         string   `json:"month"`
 	WorkedHours   float64  `json:"worked_hours"`
 	PlannedHours  float64  `json:"planned_hours"`
@@ -443,6 +448,23 @@ func (a *miniAppAPI) summary(w http.ResponseWriter, r *http.Request) {
 	}
 	result := miniAppSummary{
 		Month: monthText,
+	}
+	if pay, payErr := service.MonthlyPay(r.Context(), a.extras, userID, monthText, shifts, now, byShift); payErr != nil {
+		http.Error(w, "payroll unavailable", 500)
+		return
+	} else if pay != nil {
+		result.Payroll = pay
+		result.WorkedHours = pay.Actual.Hours
+		result.PlannedHours = pay.Forecast.Hours - pay.Actual.Hours
+		result.Salary = float64(pay.Actual.Total-pay.Actual.Awards) / 100
+		result.PlannedSalary = float64(pay.Forecast.Total-pay.Forecast.Awards-pay.Actual.Total+pay.Actual.Awards) / 100
+		result.Bonus = float64(pay.Actual.Awards) / 100
+		if pay.Norm > 0 {
+			norm := float64(pay.Norm) / 60
+			result.NormHours = &norm
+		}
+		miniAppJSON(w, http.StatusOK, result)
+		return
 	}
 
 	// Рассчитываем статистику выбранного месяца.
@@ -533,6 +555,7 @@ func registerMiniAppRoutes(
 		)
 	}
 
+	mux.Handle("/api/miniapp/settings/payroll", protect(a.paySettings))
 	mux.Handle("/api/miniapp/extra-templates", protect(a.customExtras))
 	mux.Handle("/api/miniapp/shift-extras", protect(a.customExtras))
 	mux.Handle(

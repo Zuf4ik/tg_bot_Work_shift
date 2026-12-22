@@ -51,6 +51,14 @@ func (b *Bot) calculateCalendarMonthStats(
 	month time.Time,
 	shifts []model.Shift,
 ) (CalendarMonthStats, error) {
+	if pay, err := service.MonthlyPay(ctx, b.extraRepo, telegramID, month.Format("2006-01"), shifts, time.Now(), nil); err != nil {
+		return CalendarMonthStats{}, err
+	} else if pay != nil {
+		norm := float64(pay.Norm) / 60
+		return CalendarMonthStats{WorkedHours: pay.Actual.Hours, PlannedHours: pay.Forecast.Hours - pay.Actual.Hours,
+			Salary: float64(pay.Actual.Total) / 100, Bonus: float64(pay.Actual.Awards) / 100,
+			HasNorm: norm > 0, NormHours: norm, Remaining: max(0, norm-pay.Actual.Hours)}, nil
+	}
 
 	// 1. Отработанные часы и заработанная зарплата.
 	workedHours, salary, err := b.getCalendarMonthTotalsFromShifts(
@@ -167,6 +175,9 @@ func calendarMonthSummary(
 		)
 	} else {
 		summary += "🎯 Норма месяца: не указана\n"
+		if stats.Bonus > 0 {
+			summary += fmt.Sprintf("🏆 Премия: %.2f ₽\n", stats.Bonus)
+		}
 	}
 
 	summary += fmt.Sprintf(

@@ -222,10 +222,17 @@ func (b *Bot) handleBreakTime(message *tgbotapi.Message) {
 		return
 	}
 
-	_, err = b.shiftService.CreateShift(
+	newShiftID, err := b.shiftService.CreateShift(
 		context.Background(),
 		shift,
 	)
+	if err == nil {
+		if stored, e := b.shiftService.GetShiftByID(context.Background(), newShiftID, message.From.ID); e == nil && stored != nil {
+			if pay, e := service.CalculateSalary(*stored); e == nil {
+				salary = pay
+			}
+		}
+	}
 
 	if err != nil {
 		log.Println("ошибка сохранения смены:", err)

@@ -160,6 +160,24 @@ func (b *Bot) sendIncomeReport(chatID int64, start, end time.Time) {
 	}
 
 	now := time.Now()
+	payMonthStart := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, start.Location())
+	payNext := payMonthStart.AddDate(0, 1, 0)
+	if start.Equal(payMonthStart) && !end.Before(payNext.Add(-time.Second)) && !end.After(payNext) {
+		pay, err := service.MonthlyPay(context.Background(), b.extraRepo, chatID, start.Format("2006-01"), shifts, now, nil)
+		if err != nil {
+			b.api.Send(tgbotapi.NewMessage(chatID, "Не удалось получить условия оплаты"))
+			return
+		}
+		if pay != nil {
+			msg := tgbotapi.NewMessage(chatID, fmt.Sprintf("📅 %s · %d смен · %.2f ч", start.Format("01.2006"), pay.Actual.Count, pay.Actual.Hours)+monthlyPayText(pay))
+			msg.ReplyMarkup = mainKeyboard()
+			if _, err := b.api.Send(msg); err != nil {
+				log.Println("ошибка отправки отчёта:", err)
+			}
+			return
+		}
+	}
+
 	var actualSalary, forecastSalary, actualHours, forecastHours float64
 	var actualExtras, forecastExtras float64
 	var actualCount, forecastCount int

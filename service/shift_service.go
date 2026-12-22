@@ -20,6 +20,17 @@ func CalculateHours(shift model.Shift) (float64, error) {
 }
 
 func CalculateSalary(shift model.Shift) (float64, error) {
+	if shift.PayBands != "" {
+		local, err := shift.InStoredTimezone()
+		if err != nil {
+			return 0, err
+		}
+		if err := ValidateShift(local); err != nil {
+			return 0, err
+		}
+		return bandPay(local)
+	}
+
 	localized, err := shift.InStoredTimezone()
 	if err != nil {
 		return 0, err

@@ -1,3 +1,5 @@
+import { PaySettings } from '../payroll/Payroll';
+import type { PayState } from '../payroll/usePay';
 import { Extras } from '../extras/Extras';
 import type { CurrentUser } from '../api';
 import { RateSettings } from '../components/settings/RateSettings';
@@ -5,6 +7,7 @@ import { TimezoneSettings } from '../components/settings/TimezoneSettings';
 import type { TimezoneState } from '../hooks/useTimezone';
 
 interface SettingsPageProps {
+  pay: PayState;
   user: CurrentUser | null;
   preview: boolean;
   saving: boolean;
@@ -13,6 +16,7 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({
+  pay,
   user,
   preview,
   saving,
@@ -63,26 +67,11 @@ export function SettingsPage({
           </p>
         )}
 
-        <div className="settings-row">
-          <div>
-            <strong>Вечерняя надбавка</strong>
-            <small>22:00 — 00:00</small>
-          </div>
 
-          <span>+20%</span>
-        </div>
-
-        <div className="settings-row">
-          <div>
-            <strong>Ночная надбавка</strong>
-            <small>00:00 — 07:00</small>
-          </div>
-
-          <span>+30%</span>
-        </div>
       </div>
 
-      <Extras preview={preview} />
+      <PaySettings state={pay} />
+<Extras preview={preview} />
 
       <h3 className="settings-heading">
         Рабочее время
@@ -95,10 +84,7 @@ export function SettingsPage({
           busy={saving}
         />
 
-        <div className="settings-row">
-          <strong>Перерыв по умолчанию</strong>
-          <span>30 мин</span>
-        </div>
+
       </div>
 
       <h3 className="settings-heading">

@@ -135,7 +135,7 @@ func (r *ShiftRepository) GetShiftByID(
 ) (*model.Shift, error) {
 	query := `
 	SELECT id, telegram_id, start_time, end_time,
-	       break_minutes, hourly_rate, timezone
+	       break_minutes, hourly_rate, timezone, COALESCE(pay_bands::text, '')
 	FROM shifts
 	WHERE id = $1 AND telegram_id = $2
 `
@@ -155,8 +155,7 @@ func (r *ShiftRepository) GetShiftByID(
 		&shift.EndTime,
 		&breakMinutes,
 		&shift.HourlyRate,
-		&shift.Timezone,
-	)
+		&shift.Timezone, &shift.PayBands)
 
 	if err != nil {
 		return nil, err

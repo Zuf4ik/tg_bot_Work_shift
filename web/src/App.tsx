@@ -1,3 +1,5 @@
+import { usePay } from './payroll/usePay';
+import { PayDetails } from './payroll/Payroll';
 import { useCallback, useState } from 'react';
 
 import type { Shift, ShiftDraft } from './api';
@@ -90,6 +92,7 @@ function AppContent({
     preview,
     timezone.value ?? 'Asia/Yekaterinburg',
   );
+  const pay = usePay(calendar.month, preview, data.refresh);
 
   const [page, setPage] = useState<Page>('calendar');
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -189,16 +192,16 @@ function AppContent({
         )}
 
         {page === 'statistics' && (
-          <StatisticsPage
+          <><StatisticsPage
             month={calendar.month}
             summary={data.summary}
             loading={data.loading}
             onChangeMonth={handleChangeMonth}
-          />
+          /><PayDetails month={calendar.month} summary={data.summary} /></>
         )}
 
         {page === 'settings' && (
-          <SettingsPage
+          <SettingsPage pay={pay}
             user={data.user}
             preview={preview}
             saving={data.saving || timezone.saving}
@@ -221,7 +224,7 @@ function AppContent({
       />
 
       {editor && (
-        <ShiftEditor
+        <ShiftEditor defaultBreak={pay.value?.Rules.Break ?? 30}
           timezone={
             editor.shift?.timezone ??
             timezone.value ??

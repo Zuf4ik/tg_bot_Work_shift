@@ -43,7 +43,7 @@ func (r *ShiftRepository) GetShiftsPaginated(
 			end_time,
 			break_minutes,
 			hourly_rate,
-timezone
+timezone, COALESCE(pay_bands::text, '')
 		FROM shifts
 		WHERE telegram_id = $1
 		ORDER BY start_time DESC, id DESC
@@ -75,8 +75,7 @@ timezone
 			&shift.EndTime,
 			&breakMinutes,
 			&shift.HourlyRate,
-			&shift.Timezone,
-		)
+			&shift.Timezone, &shift.PayBands)
 		if err != nil {
 			return nil, err
 		}

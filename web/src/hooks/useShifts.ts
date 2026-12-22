@@ -1,3 +1,4 @@
+import { demoSnapshot, demoReport, priced } from '../payroll/rules';
 import { withDemoExtras } from '../extras/client';
 import { useEffect, useRef, useState } from 'react';
 import { moveMonth } from '../date';
@@ -70,9 +71,15 @@ export function useShifts(
             hourly_rate: demoHourlyRate.current,
           });
 
-          const withExtras = withDemoExtras(sample);
+          const withExtras = withDemoExtras(sample.map(priced));
           setShifts(withExtras);
-          setSummary(demoSummary(month, withExtras));
+          const totals = demoSummary(month, withExtras);
+    const payroll = demoReport(month, withExtras);
+    const updatedTotals = payroll ? {...totals, payroll,
+       salary:(payroll.Actual.Total-payroll.Actual.Awards)/100,
+       planned_salary:(payroll.Forecast.Total-payroll.Forecast.Awards-payroll.Actual.Total+payroll.Actual.Awards)/100,
+       norm_hours:payroll.Norm/60,bonus:payroll.Actual.Awards/100} : totals;
+    setSummary(updatedTotals);
           setLoadedMonth(month);
 
 
@@ -139,6 +146,7 @@ export function useShifts(
           user?.hourly_rate ?? 300,
           editor.shift?.timezone ?? timezone,
         );
+ demoSnapshot(nextShift.id,draft.start_time.slice(0,7),!!editor.shift);
 
         const monthsToCheck = [
           moveMonth(targetMonth, -1),

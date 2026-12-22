@@ -14,6 +14,7 @@ export type Editor = {
 };
 
 interface ShiftEditorProps {
+  defaultBreak?: number;
   editor: Editor;
   busy: boolean;
   timezone: string;
@@ -47,6 +48,7 @@ function startOfDay(day: string, time: string) {
 }
 
 export function ShiftEditor({
+  defaultBreak = 30,
   editor,
   timezone,
   busy,
@@ -59,9 +61,7 @@ export function ShiftEditor({
   const [day, setDay] = useState(initial.day);
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
-  const [breakMinutes, setBreakMinutes] = useState(
-    initial.breakMinutes,
-  );
+  const [breakMinutes, setBreakMinutes] = useState(editor.shift ? initial.breakMinutes : String(defaultBreak));
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
