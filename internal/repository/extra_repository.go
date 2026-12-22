@@ -68,7 +68,7 @@ func (r *ExtraRepository) GetExtras(
         SELECT se.extra_type
         FROM shift_extras se
         JOIN shifts s ON s.id = se.shift_id
-        WHERE se.shift_id = $1 AND s.telegram_id = $2
+        WHERE se.shift_id = $1 AND s.telegram_id = $2 AND se.extra_type IS NOT NULL
         ORDER BY se.id
     `, shiftID, telegramID)
 	if err != nil {

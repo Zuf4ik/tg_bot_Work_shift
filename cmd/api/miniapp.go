@@ -214,6 +214,11 @@ func (a *miniAppAPI) shiftsCollection(
 			return
 		}
 
+		byShift, err := a.extras.ExtrasForShifts(r.Context(), userID, shifts)
+		if err != nil {
+			extraProblem(w, err)
+			return
+		}
 		result := make([]miniAppShift, 0, len(shifts))
 
 		for _, shift := range shifts {
@@ -224,6 +229,12 @@ func (a *miniAppAPI) shiftsCollection(
 				return
 			}
 
+			addedPay, err := service.ExtraTotal(shift, byShift[shift.ID])
+			if err != nil {
+				extraProblem(w, err)
+				return
+			}
+			view.Salary += addedPay
 			result = append(result, view)
 		}
 
@@ -425,6 +436,11 @@ func (a *miniAppAPI) summary(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now()
 
+	byShift, err := a.extras.ExtrasForShifts(r.Context(), userID, shifts)
+	if err != nil {
+		extraProblem(w, err)
+		return
+	}
 	result := miniAppSummary{
 		Month: monthText,
 	}
@@ -444,20 +460,7 @@ func (a *miniAppAPI) summary(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Получаем дополнительные работы.
-		extraTypes, err := a.extras.GetExtras(
-			r.Context(),
-			userID,
-			shift.ID,
-		)
-		if err != nil {
-			http.Error(w, "failed to get extras", http.StatusInternalServerError)
-			return
-		}
-
-		extraSalary, err := service.CalculateExtraSalary(
-			shift,
-			extraTypes,
-		)
+		extraSalary, err := service.ExtraTotal(shift, byShift[shift.ID])
 		if err != nil {
 			http.Error(w, "failed to calculate extras", http.StatusInternalServerError)
 			return
@@ -530,6 +533,8 @@ func registerMiniAppRoutes(
 		)
 	}
 
+	mux.Handle("/api/miniapp/extra-templates", protect(a.customExtras))
+	mux.Handle("/api/miniapp/shift-extras", protect(a.customExtras))
 	mux.Handle(
 		"/api/miniapp/me",
 		protect(a.me),

@@ -186,7 +186,7 @@ func (b *Bot) sendIncomeReport(chatID int64, start, end time.Time) {
 		}
 
 		// Получаем дополнительные работы для этой смены.
-		extras, err := b.extraRepo.GetExtras(
+		extras, err := b.extraRepo.ExtraEntries(
 			context.Background(),
 			chatID,
 			shift.ID,
@@ -201,7 +201,7 @@ func (b *Bot) sendIncomeReport(chatID int64, start, end time.Time) {
 		}
 
 		// Рассчитываем дополнительные выплаты.
-		extraSalary, err := service.CalculateExtraSalary(shift, extras)
+		extraSalary, err := service.ExtraTotal(shift, extras)
 		if err != nil {
 			log.Printf("ошибка расчёта дополнительных работ смены #%d: %v", shift.ID, err)
 			b.api.Send(tgbotapi.NewMessage(

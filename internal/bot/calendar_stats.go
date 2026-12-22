@@ -111,18 +111,32 @@ func (b *Bot) getCalendarMonthTotalsFromShifts(
 	month time.Time,
 	shifts []model.Shift,
 ) (float64, float64, error) {
-	return sumCalendarMonthTotals(
-		shifts,
-		month,
-		time.Now(),
-		func(shiftID int) ([]repository.ExtraType, error) {
-			return b.extraRepo.GetExtras(
-				ctx,
-				telegramID,
-				shiftID,
-			)
-		},
-	)
+	rows, err := b.extraRepo.ExtrasForShifts(ctx, telegramID, shifts)
+	if err != nil {
+		return 0, 0, err
+	}
+	now := time.Now()
+	var totalHours, totalSalary float64
+	for _, shift := range shifts {
+		if !shouldCountCalendarShift(shift, month, now) {
+			continue
+		}
+		hours, err := service.CalculateHours(shift)
+		if err != nil {
+			return 0, 0, err
+		}
+		pay, err := service.CalculateSalary(shift)
+		if err != nil {
+			return 0, 0, err
+		}
+		extra, err := service.ExtraTotal(shift, rows[shift.ID])
+		if err != nil {
+			return 0, 0, err
+		}
+		totalHours += hours
+		totalSalary += pay + extra
+	}
+	return totalHours, totalSalary, nil
 }
 
 func calendarMonthSummary(

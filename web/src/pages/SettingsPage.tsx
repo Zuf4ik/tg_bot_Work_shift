@@ -1,3 +1,4 @@
+import { Extras } from '../extras/Extras';
 import type { CurrentUser } from '../api';
 import { RateSettings } from '../components/settings/RateSettings';
 import { TimezoneSettings } from '../components/settings/TimezoneSettings';
@@ -80,6 +81,8 @@ export function SettingsPage({
           <span>+30%</span>
         </div>
       </div>
+
+      <Extras preview={preview} />
 
       <h3 className="settings-heading">
         Рабочее время

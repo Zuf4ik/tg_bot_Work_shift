@@ -1,3 +1,4 @@
+import { withDemoExtras } from '../extras/client';
 import { useEffect, useRef, useState } from 'react';
 import { moveMonth } from '../date';
 import { client } from '../api';
@@ -69,8 +70,9 @@ export function useShifts(
             hourly_rate: demoHourlyRate.current,
           });
 
-          setShifts(sample);
-          setSummary(demoSummary(month, sample));
+          const withExtras = withDemoExtras(sample);
+          setShifts(withExtras);
+          setSummary(demoSummary(month, withExtras));
           setLoadedMonth(month);
 
 

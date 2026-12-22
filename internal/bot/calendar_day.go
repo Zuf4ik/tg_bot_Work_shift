@@ -71,7 +71,7 @@ func (b *Bot) buildCalendarDayText(
 		}
 
 		// Учитываем дополнительные работы.
-		extras, err := b.extraRepo.GetExtras(
+		extras, err := b.extraRepo.ExtraEntries(
 			ctx,
 			telegramID,
 			shift.ID,
@@ -80,7 +80,7 @@ func (b *Bot) buildCalendarDayText(
 			return "", err
 		}
 
-		extraSalary, err := service.CalculateExtraSalary(
+		extraSalary, err := service.ExtraTotal(
 			shift,
 			extras,
 		)

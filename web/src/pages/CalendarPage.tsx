@@ -1,3 +1,4 @@
+import { Extras } from '../extras/Extras';
 import { useMemo } from 'react';
 
 import type { Shift } from '../api';
@@ -111,6 +112,9 @@ export function CalendarPage({
           }
         }}
       />
+      {selectedShifts.map(shift => (
+        <Extras key={shift.id} shift={shift} preview={preview} refresh={data.refresh} />
+      ))}
     </>
   );
 }

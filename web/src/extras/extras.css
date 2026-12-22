@@ -1,0 +1,23 @@
+.wx-extras{margin:16px 0;background:#131e30;color:#f3f6ff;border:1px solid #29394e;border-radius:16px;overflow-wrap:anywhere;font-size:14px}
+.wx-extras *{box-sizing:border-box;min-width:0}
+.wx-extras button{background:transparent;color:#76e7bc;cursor:pointer;font:inherit;font-weight:600;min-height:42px;padding:8px 0;border:0;text-align:left;overflow-wrap:anywhere}
+.wx-extras button:disabled{opacity:.55;cursor:wait}
+.wx-extras button:focus-visible,.wx-extras :is(input,textarea,select):focus{outline:2px solid #70e8b8;outline-offset:1px}
+.wx-extras .wx-trigger,.wx-extras .wx-line,.wx-extras .wx-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
+.wx-extras .wx-trigger{color:#f4f8ff;padding:14px 16px}
+.wx-trigger span:last-child{font-size:20px;color:#70e8b8}
+.wx-body,.wx-extras fieldset,.wx-extras label,.wx-options{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.wx-body{padding:0 16px 16px}
+.wx-item{border-top:1px solid #2a394f;padding-top:14px}
+.wx-item small,.wx-body small{display:block;color:#a8b8ce;line-height:1.55;font-size:12px;font-weight:400;margin:4px 0 0;white-space:pre-wrap}
+.wx-body b,.wx-body output{color:#76e7bc;font-variant-numeric:tabular-nums;font-weight:650}
+.wx-body .wx-main,.wx-options button{background:#70e8b8;color:#072d24;padding:12px 14px;border-radius:11px;text-align:center;min-height:44px}
+.wx-options button{background:#1b3040;color:#83ecc6;text-align:left}
+.wx-body .wx-danger,.wx-body [role=alert]{color:#ffabab}
+.wx-extras fieldset{margin:0;border:0;padding:0}
+.wx-extras legend{font-weight:700;margin-bottom:12px;padding:0}
+.wx-extras label{gap:6px;color:#cfdaeb;font-size:13px}
+.wx-extras :is(input,select,textarea){width:100%;border:1px solid #3b5064;background:#0e1929;color:#f3f6ff;border-radius:10px;font:inherit;font-size:16px;min-height:44px;padding:10px}
+.wx-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.wx-extras .wx-actions{flex-wrap:wrap;font-size:13px}
+.wx-body output{display:block;padding:12px 0}
