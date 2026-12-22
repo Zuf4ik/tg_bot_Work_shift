@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"tg_bot/internal/timezone"
+	"time"
+)
 
 type Shift struct {
 	ID         int
@@ -9,4 +12,21 @@ type Shift struct {
 	EndTime    time.Time
 	Break      time.Duration
 	HourlyRate float64
+	Timezone   string
+}
+
+func (s Shift) InStoredTimezone() (Shift, error) {
+	if s.Timezone == "" {
+		return s, nil
+	}
+
+	loc, err := timezone.Load(s.Timezone)
+	if err != nil {
+		return s, err
+	}
+
+	s.StartTime = s.StartTime.In(loc)
+	s.EndTime = s.EndTime.In(loc)
+
+	return s, nil
 }

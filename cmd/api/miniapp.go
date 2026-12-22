@@ -72,22 +72,31 @@ type miniAppShift struct {
 	HourlyRate   float64 `json:"hourly_rate"`
 	Hours        float64 `json:"hours"`
 	Salary       float64 `json:"salary"`
+	Timezone     string  `json:"timezone"`
 }
 
-func toMiniAppShift(shift model.Shift) (miniAppShift, error) {
+func toMiniAppShift(
+	shift model.Shift,
+) (miniAppShift, error) {
 	hours, err := service.CalculateHours(shift)
 	if err != nil {
 		return miniAppShift{}, err
 	}
+
 	salary, err := service.CalculateSalary(shift)
 	if err != nil {
 		return miniAppShift{}, err
 	}
+
 	return miniAppShift{
-		ID: shift.ID, StartTime: shift.StartTime.Format(time.RFC3339),
+		ID:           shift.ID,
+		StartTime:    shift.StartTime.Format(time.RFC3339),
 		EndTime:      shift.EndTime.Format(time.RFC3339),
-		BreakMinutes: int(shift.Break.Minutes()), HourlyRate: shift.HourlyRate,
-		Hours: hours, Salary: salary,
+		BreakMinutes: int(shift.Break.Minutes()),
+		HourlyRate:   shift.HourlyRate,
+		Hours:        hours,
+		Salary:       salary,
+		Timezone:     shift.Timezone,
 	}, nil
 }
 
@@ -115,7 +124,11 @@ type miniAppShiftRequest struct {
 	BreakMinutes int    `json:"break_minutes"`
 }
 
-func decodeMiniAppShift(w http.ResponseWriter, r *http.Request) (miniAppShiftRequest, time.Time, time.Time, bool) {
+func decodeMiniAppShiftInTimezone(
+	w http.ResponseWriter,
+	r *http.Request,
+	tz string,
+) (miniAppShiftRequest, time.Time, time.Time, bool) {
 	var req miniAppShiftRequest
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	decoder := json.NewDecoder(r.Body)
@@ -133,8 +146,15 @@ func decodeMiniAppShift(w http.ResponseWriter, r *http.Request) (miniAppShiftReq
 		http.Error(w, "break_minutes must be between 0 and 360", http.StatusBadRequest)
 		return req, time.Time{}, time.Time{}, false
 	}
-	start, errStart := parseShiftTime(req.StartTime) // Asia/Yekaterinburg из существующего API.
-	end, errEnd := parseShiftTime(req.EndTime)
+	start, errStart := parseShiftTimeInTimezone(
+		req.StartTime,
+		tz,
+	)
+
+	end, errEnd := parseShiftTimeInTimezone(
+		req.EndTime,
+		tz,
+	)
 	if errStart != nil || errEnd != nil || start.Year() < 2020 || end.Year() > 2036 || start.Year() > 2036 || end.Year() < 2020 {
 		http.Error(w, "invalid start_time or end_time", http.StatusBadRequest)
 		return req, time.Time{}, time.Time{}, false
@@ -163,11 +183,15 @@ func decodeMiniAppShift(w http.ResponseWriter, r *http.Request) (miniAppShiftReq
 	return req, start, end, true
 }
 
-func (a *miniAppAPI) shiftsCollection(w http.ResponseWriter, r *http.Request) {
+func (a *miniAppAPI) shiftsCollection(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
 	userID := miniAppUser(r).ID
+
 	switch r.Method {
 	case http.MethodGet:
-		monthStart, monthEnd, err := parseMonthPeriod(
+		monthStart, _, err := parseMonthPeriod(
 			r.URL.Query().Get("month"),
 		)
 		if err != nil {
@@ -179,54 +203,99 @@ func (a *miniAppAPI) shiftsCollection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		shifts, err := a.shifts.GetShiftsByPeriod(
+		shifts, err := a.getLocalMonthShifts(
 			r.Context(),
 			userID,
 			monthStart,
-			monthEnd,
 		)
 		if err != nil {
-			http.Error(w, "failed to load shifts", http.StatusInternalServerError)
+			http.Error(w, "failed to load shifts",
+				http.StatusInternalServerError)
 			return
 		}
+
 		result := make([]miniAppShift, 0, len(shifts))
+
 		for _, shift := range shifts {
 			view, err := toMiniAppShift(shift)
 			if err != nil {
-				http.Error(w, "failed to calculate shift", http.StatusInternalServerError)
+				http.Error(w, "failed to calculate shift",
+					http.StatusInternalServerError)
 				return
 			}
+
 			result = append(result, view)
 		}
+
 		miniAppJSON(w, http.StatusOK, result)
+
 	case http.MethodPost:
-		req, start, end, ok := decodeMiniAppShift(w, r)
+		tz, err := a.users.GetTimezone(
+			r.Context(),
+			userID,
+		)
+		if err != nil {
+			http.Error(w, "failed to get timezone",
+				http.StatusInternalServerError)
+			return
+		}
+
+		req, start, end, ok := decodeMiniAppShiftInTimezone(
+			w,
+			r,
+			tz,
+		)
 		if !ok {
 			return
 		}
-		rate, err := a.users.GetHourlyRate(r.Context(), userID)
-		if errors.Is(err, pgx.ErrNoRows) || (err == nil && rate <= 0) {
-			http.Error(w, "set your hourly rate in Telegram bot first", http.StatusConflict)
+
+		rate, err := a.users.GetHourlyRate(
+			r.Context(),
+			userID,
+		)
+
+		if errors.Is(err, pgx.ErrNoRows) ||
+			(err == nil && rate <= 0) {
+			http.Error(w, "set your hourly rate first",
+				http.StatusConflict)
 			return
 		}
+
 		if err != nil {
-			http.Error(w, "failed to get hourly rate", http.StatusInternalServerError)
+			http.Error(w, "failed to get hourly rate",
+				http.StatusInternalServerError)
 			return
 		}
-		shift := model.Shift{TelegramID: userID, StartTime: start, EndTime: end,
-			Break: time.Duration(req.BreakMinutes) * time.Minute, HourlyRate: rate}
-		id, err := a.shifts.CreateShift(r.Context(), shift)
+
+		shift := model.Shift{
+			TelegramID: userID,
+			StartTime:  start,
+			EndTime:    end,
+			Break:      time.Duration(req.BreakMinutes) * time.Minute,
+			HourlyRate: rate,
+			Timezone:   tz,
+		}
+
+		id, err := a.shifts.CreateShift(
+			r.Context(),
+			shift,
+		)
 		if err != nil {
 			miniAppShiftError(w, err)
 			return
 		}
+
 		shift.ID = id
+
 		view, err := toMiniAppShift(shift)
 		if err != nil {
-			http.Error(w, "failed to calculate shift", http.StatusInternalServerError)
+			http.Error(w, "failed to calculate shift",
+				http.StatusInternalServerError)
 			return
 		}
+
 		miniAppJSON(w, http.StatusCreated, view)
+
 	default:
 		miniAppMethodNotAllowed(w, "GET, POST")
 	}
@@ -241,17 +310,40 @@ func (a *miniAppAPI) shiftByID(w http.ResponseWriter, r *http.Request) {
 	userID := miniAppUser(r).ID
 	switch r.Method {
 	case http.MethodPut:
-		req, start, end, ok := decodeMiniAppShift(w, r)
+		existing, err := a.shifts.GetShiftByID(
+			r.Context(),
+			id,
+			userID,
+		)
+
+		if err != nil {
+			http.Error(
+				w,
+				"shift not found",
+				http.StatusNotFound,
+			)
+			return
+		}
+
+		req, start, end, ok := decodeMiniAppShiftInTimezone(
+			w,
+			r,
+			existing.Timezone,
+		)
+
 		if !ok {
 			return
 		}
-		existing, err := a.shifts.GetShiftByID(r.Context(), id, userID)
-		if err != nil {
-			http.Error(w, "shift not found", http.StatusNotFound)
-			return
+
+		updated := model.Shift{
+			ID:         id,
+			TelegramID: userID,
+			StartTime:  start,
+			EndTime:    end,
+			Break:      time.Duration(req.BreakMinutes) * time.Minute,
+			HourlyRate: existing.HourlyRate,
+			Timezone:   existing.Timezone,
 		}
-		updated := model.Shift{ID: id, TelegramID: userID, StartTime: start, EndTime: end,
-			Break: time.Duration(req.BreakMinutes) * time.Minute, HourlyRate: existing.HourlyRate}
 		if err := a.shifts.UpdateShift(r.Context(), id, userID, updated); err != nil {
 			miniAppShiftError(w, err)
 			return
@@ -302,7 +394,7 @@ func (a *miniAppAPI) summary(w http.ResponseWriter, r *http.Request) {
 	// Проверяем выбранный месяц.
 	monthText := r.URL.Query().Get("month")
 
-	parsed, monthEnd, err := parseMonthPeriod(monthText)
+	parsed, _, err := parseMonthPeriod(monthText)
 	if err != nil {
 		http.Error(
 			w,
@@ -316,11 +408,10 @@ func (a *miniAppAPI) summary(w http.ResponseWriter, r *http.Request) {
 	userID := miniAppUser(r).ID
 
 	// Загружаем смены только за выбранный месяц.
-	shifts, err := a.shifts.GetShiftsByPeriod(
+	shifts, err := a.getLocalMonthShifts(
 		r.Context(),
 		userID,
 		parsed,
-		monthEnd,
 	)
 	if err != nil {
 		log.Println("ошибка получения смен для Mini App:", err)
@@ -462,6 +553,11 @@ func registerMiniAppRoutes(
 	mux.Handle(
 		"/api/miniapp/settings/rate",
 		protect(a.updateRate),
+	)
+
+	mux.Handle(
+		"/api/miniapp/settings/timezone",
+		protect(a.timezoneSettings),
 	)
 
 	return nil

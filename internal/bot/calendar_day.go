@@ -26,7 +26,7 @@ func (b *Bot) buildCalendarDayText(
 
 	dayEnd := dayStart.AddDate(0, 0, 1)
 
-	shifts, err := b.shiftService.GetShiftsByPeriod(
+	shifts, err := b.shiftService.GetShiftsByLocalDates(
 		ctx,
 		telegramID,
 		dayStart,
@@ -48,8 +48,9 @@ func (b *Bot) buildCalendarDayText(
 	now := time.Now()
 
 	for _, shift := range shifts {
-		start := shift.StartTime.In(date.Location())
-		end := shift.EndTime.In(date.Location())
+		loc := calendarShiftLocation(shift, date.Location())
+		start := shift.StartTime.In(loc)
+		end := shift.EndTime.In(loc)
 
 		// Показываем только смены, начавшиеся
 		// в выбранный день.
@@ -125,7 +126,8 @@ func calendarShiftsForDay(
 	result := make([]model.Shift, 0)
 
 	for _, shift := range shifts {
-		start := shift.StartTime.In(date.Location())
+		loc := calendarShiftLocation(shift, date.Location())
+		start := shift.StartTime.In(loc)
 
 		if start.Year() != date.Year() ||
 			start.Month() != date.Month() ||

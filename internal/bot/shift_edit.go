@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"tg_bot/internal/timezone"
 	"tg_bot/internal/validation"
 	"tg_bot/model"
 	"tg_bot/service"
@@ -94,7 +95,7 @@ func (b *Bot) handleEditingStartTime(message *tgbotapi.Message) {
 		return
 	}
 
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
+	loc, err := timezone.Load(oldShift.Timezone)
 	if err != nil {
 		log.Println("ошибка загрузки часового пояса:", err)
 		return
@@ -102,16 +103,21 @@ func (b *Bot) handleEditingStartTime(message *tgbotapi.Message) {
 
 	shiftDate := oldShift.StartTime.In(loc)
 
-	state.StartTime = time.Date(
-		shiftDate.Year(),
-		shiftDate.Month(),
-		shiftDate.Day(),
-		startTime.Hour(),
-		startTime.Minute(),
-		0,
-		0,
-		loc,
+	newStart, err := shiftTimeOnDay(
+		shiftDate,
+		startTime,
+		loc.String(),
 	)
+
+	if err != nil {
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Некорректное время начала: "+err.Error(),
+		))
+		return
+	}
+
+	state.StartTime = newStart
 
 	state.Step = "editing_end_time"
 
@@ -140,16 +146,14 @@ func (b *Bot) handleEditingEndTime(message *tgbotapi.Message) {
 
 	state := b.userStates[message.Chat.ID]
 
-	endTime = time.Date(
-		state.StartTime.Year(),
-		state.StartTime.Month(),
-		state.StartTime.Day(),
-		endTime.Hour(),
-		endTime.Minute(),
-		0,
-		0,
-		state.StartTime.Location(),
-	)
+	endTime, err = shiftEndTime(state.StartTime, endTime)
+	if err != nil {
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Некорректное время окончания: "+err.Error(),
+		))
+		return
+	}
 	if endTime.Before(state.StartTime) {
 		endTime = endTime.Add(24 * time.Hour)
 	}
@@ -189,6 +193,7 @@ func (b *Bot) handleEditingEndTime(message *tgbotapi.Message) {
 
 	shift.Break = oldShift.Break
 	shift.HourlyRate = oldShift.HourlyRate
+	shift.Timezone = oldShift.Timezone
 
 	// Проверяем новую смену перед сохранением.
 	if _, err := service.CalculateHours(shift); err != nil {

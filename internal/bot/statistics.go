@@ -23,28 +23,46 @@ func (b *Bot) handleIncomeMenu(message *tgbotapi.Message) {
 }
 
 func (b *Bot) handleCurrentMonthIncome(message *tgbotapi.Message) {
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
+	loc, err := b.getUserLocation(message.Chat.ID)
 	if err != nil {
-		log.Printf("ошибка загрузки часового пояса: %v", err)
+		log.Println("ошибка загрузки часового пояса:", err)
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Не удалось получить часовой пояс.",
+		))
 		return
 	}
 
 	now := time.Now().In(loc)
-	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
+
+	start := time.Date(
+		now.Year(), now.Month(), 1,
+		0, 0, 0, 0, time.UTC,
+	)
+
 	end := start.AddDate(0, 1, 0).Add(-time.Nanosecond)
 
 	b.sendIncomeReport(message.Chat.ID, start, end)
 }
 
 func (b *Bot) handlePreviousMonthIncome(message *tgbotapi.Message) {
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
+	loc, err := b.getUserLocation(message.Chat.ID)
 	if err != nil {
-		log.Printf("ошибка загрузки часового пояса: %v", err)
+		log.Println("ошибка загрузки часового пояса:", err)
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Не удалось получить часовой пояс.",
+		))
 		return
 	}
 
 	now := time.Now().In(loc)
-	thisMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
+
+	thisMonth := time.Date(
+		now.Year(), now.Month(), 1,
+		0, 0, 0, 0, time.UTC,
+	)
+
 	start := thisMonth.AddDate(0, -1, 0)
 	end := thisMonth.Add(-time.Nanosecond)
 
@@ -52,85 +70,72 @@ func (b *Bot) handlePreviousMonthIncome(message *tgbotapi.Message) {
 }
 
 func (b *Bot) handleIncomeStartDate(message *tgbotapi.Message) {
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
-	if err != nil {
-		log.Printf("ошибка загрузки часового пояса: %v", err)
-		return
-	}
-	date, err := time.ParseInLocation(
+	date, err := time.Parse(
 		"02.01.2006",
 		strings.TrimSpace(message.Text),
-		loc,
 	)
-	if err != nil {
-		b.api.Send(tgbotapi.NewMessage(message.Chat.ID, "❌ Не понял дату. Введи её в формате ДД.ММ.ГГГГ, например 01.10.2026."))
-		return
-	}
-	if date.Year() < 2020 || date.Year() > 2036 {
+
+	if err != nil || date.Year() < 2020 || date.Year() > 2036 {
 		b.api.Send(tgbotapi.NewMessage(
 			message.Chat.ID,
-			"❌ Год должен быть в диапазоне от 2020 до 2036.",
+			"❌ Введи корректную дату в формате ДД.ММ.ГГГГ.",
 		))
 		return
 	}
+
 	state := b.userStates[message.Chat.ID]
 	if state == nil {
 		return
 	}
-	state.ReportStart = time.Date(
-		date.Year(), date.Month(), date.Day(),
-		0, 0, 0, 0,
-		loc,
-	)
+
+	state.ReportStart = date
 	state.Step = "waiting_income_end"
-	b.api.Send(tgbotapi.NewMessage(message.Chat.ID, "Теперь введи конечную дату периода в формате ДД.ММ.ГГГГ. Например: 31.10.2026"))
+
+	b.api.Send(tgbotapi.NewMessage(
+		message.Chat.ID,
+		"Теперь введи конечную дату периода. Например: 31.12.2026",
+	))
 }
 
 func (b *Bot) handleIncomeEndDate(message *tgbotapi.Message) {
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
-	if err != nil {
-		log.Printf("ошибка загрузки часового пояса: %v", err)
-		return
-	}
-	date, err := time.ParseInLocation(
+	date, err := time.Parse(
 		"02.01.2006",
 		strings.TrimSpace(message.Text),
-		loc,
 	)
-	if err != nil {
-		b.api.Send(tgbotapi.NewMessage(message.Chat.ID, "❌ Не понял дату. Введи её в формате ДД.ММ.ГГГГ, например 31.10.2026."))
-		return
-	}
-	if date.Year() < 2020 || date.Year() > 2036 {
+
+	if err != nil || date.Year() < 2020 || date.Year() > 2036 {
 		b.api.Send(tgbotapi.NewMessage(
 			message.Chat.ID,
-			"❌ Год должен быть в диапазоне от 2020 до 2036.",
+			"❌ Введи корректную дату в формате ДД.ММ.ГГГГ.",
 		))
 		return
 	}
+
 	state := b.userStates[message.Chat.ID]
 	if state == nil {
 		return
 	}
-	end := time.Date(
-		date.Year(), date.Month(), date.Day(),
-		23, 59, 59, int(time.Second-time.Nanosecond),
-		loc,
-	)
-	start := state.ReportStart
-	if end.Before(start) {
-		b.api.Send(tgbotapi.NewMessage(message.Chat.ID, "❌ Конечная дата раньше начальной. Введи конечную дату ещё раз."))
-		return
-	}
 
-	if end.Add(time.Nanosecond).Sub(start) > 366*24*time.Hour {
+	start := state.ReportStart
+	endExclusive := date.AddDate(0, 0, 1)
+
+	if !endExclusive.After(start) {
 		b.api.Send(tgbotapi.NewMessage(
 			message.Chat.ID,
-			"❌ Период статистики не может превышать 366 дней.\n"+
-				"Введи конечную дату ещё раз.",
+			"❌ Конечная дата раньше начальной.",
 		))
 		return
 	}
+
+	if endExclusive.Sub(start) > 366*24*time.Hour {
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Период статистики не может превышать 366 дней.",
+		))
+		return
+	}
+
+	end := endExclusive.Add(-time.Nanosecond)
 
 	delete(b.userStates, message.Chat.ID)
 	b.sendIncomeReport(message.Chat.ID, start, end)
@@ -142,7 +147,7 @@ func (b *Bot) sendIncomeReport(chatID int64, start, end time.Time) {
 	// в исключительную для SQL-запроса.
 	endExclusive := end.Add(time.Nanosecond)
 
-	shifts, err := b.shiftService.GetShiftsByPeriod(
+	shifts, err := b.shiftService.GetShiftsByLocalDates(
 		context.Background(),
 		chatID,
 		start,
@@ -162,9 +167,6 @@ func (b *Bot) sendIncomeReport(chatID int64, start, end time.Time) {
 	for _, shift := range shifts {
 		// В отчёт попадают смены, дата начала которых входит в выбранный диапазон.
 
-		if shift.StartTime.Before(start) || shift.StartTime.After(end) {
-			continue
-		}
 		salary, salaryErr := service.CalculateSalary(shift)
 		hours, hoursErr := service.CalculateHours(shift)
 		if salaryErr != nil || hoursErr != nil {
@@ -262,18 +264,12 @@ func (b *Bot) sendIncomeReport(chatID int64, start, end time.Time) {
 	)
 	nextMonth := monthStart.AddDate(0, 1, 0)
 
-	if start.Equal(monthStart) &&
-		!end.Before(nextMonth.Add(-time.Second)) &&
-		end.Before(nextMonth) {
+	if start.Equal(monthStart) && endExclusive.Equal(nextMonth) {
 
 		var completedShifts []model.Shift
 		var allMonthShifts []model.Shift
 
 		for _, shift := range shifts {
-			if shift.StartTime.Before(monthStart) ||
-				!shift.StartTime.Before(nextMonth) {
-				continue
-			}
 
 			allMonthShifts = append(allMonthShifts, shift)
 

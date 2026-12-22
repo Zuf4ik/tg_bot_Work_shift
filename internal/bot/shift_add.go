@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"log"
 	"strconv"
-	"time"
-
+	"tg_bot/internal/timezone"
 	"tg_bot/model"
 	"tg_bot/service"
+	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 )
@@ -46,16 +46,43 @@ func (b *Bot) handleStartTime(message *tgbotapi.Message) {
 	}
 
 	// Используем дату, которую пользователь ввёл перед временем начала.
-	startTime = time.Date(
-		state.StartTime.Year(),
-		state.StartTime.Month(),
-		state.StartTime.Day(),
-		startTime.Hour(),
-		startTime.Minute(),
-		0,
-		0,
-		state.StartTime.Location(),
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
 	)
+	defer cancel()
+
+	tz, err := b.userRepo.GetTimezone(ctx, message.Chat.ID)
+	if err != nil {
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Не удалось получить часовой пояс.",
+		))
+		return
+	}
+
+	loc, err := timezone.Load(tz)
+	if err != nil {
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Некорректный часовой пояс.",
+		))
+		return
+	}
+
+	startTime, err = shiftTimeOnDay(
+		state.StartTime,
+		startTime,
+		loc.String(),
+	)
+
+	if err != nil {
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Некорректное время начала: "+err.Error(),
+		))
+		return
+	}
 
 	state.StartTime = startTime
 	state.Step = "waiting_end_time"
@@ -92,19 +119,13 @@ func (b *Bot) handleEndTime(message *tgbotapi.Message) {
 		return
 	}
 
-	endTime = time.Date(
-		state.StartTime.Year(),
-		state.StartTime.Month(),
-		state.StartTime.Day(),
-		endTime.Hour(),
-		endTime.Minute(),
-		0,
-		0,
-		state.StartTime.Location(),
-	)
-
-	if endTime.Before(state.StartTime) {
-		endTime = endTime.Add(24 * time.Hour)
+	endTime, err = shiftEndTime(state.StartTime, endTime)
+	if err != nil {
+		b.api.Send(tgbotapi.NewMessage(
+			message.Chat.ID,
+			"❌ Некорректное время окончания: "+err.Error(),
+		))
+		return
 	}
 
 	state.EndTime = endTime
@@ -170,6 +191,7 @@ func (b *Bot) handleBreakTime(message *tgbotapi.Message) {
 		EndTime:    state.EndTime,
 		Break:      time.Duration(breakMinutes) * time.Minute,
 		HourlyRate: rate,
+		Timezone:   state.StartTime.Location().String(),
 	}
 
 	hours, err := service.CalculateHours(shift)
@@ -241,13 +263,7 @@ func (b *Bot) handleBreakTime(message *tgbotapi.Message) {
 	)
 
 	// Кнопка возврата к дню добавленной смены.
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
-	if err != nil {
-		log.Println("ошибка загрузки часового пояса:", err)
-		return
-	}
-
-	shiftDate := shift.StartTime.In(loc)
+	shiftDate := shift.StartTime
 
 	backButton := tgbotapi.NewInlineKeyboardButtonData(
 		"🗓 Вернуться к календарю",
@@ -268,6 +284,7 @@ func (b *Bot) handleBreakTime(message *tgbotapi.Message) {
 	b.activeInlineMessages[message.Chat.ID] = sent.MessageID
 
 	delete(b.userStates, message.Chat.ID)
+
 }
 
 func parseTime(value string) (time.Time, error) {

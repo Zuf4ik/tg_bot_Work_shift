@@ -20,6 +20,12 @@ func CalculateHours(shift model.Shift) (float64, error) {
 }
 
 func CalculateSalary(shift model.Shift) (float64, error) {
+	localized, err := shift.InStoredTimezone()
+	if err != nil {
+		return 0, err
+	}
+
+	shift = localized
 	if err := ValidateShift(shift); err != nil {
 		return 0, err
 	}

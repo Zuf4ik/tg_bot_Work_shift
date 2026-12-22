@@ -13,3 +13,24 @@ export function updateRate(hourlyRate: number) {
     },
   );
 }
+
+interface TimezoneResponse {
+  timezone: string;
+}
+
+export function getTimezone(signal?: AbortSignal) {
+  return request<TimezoneResponse>(
+    '/settings/timezone',
+    'GET',
+    undefined,
+    signal,
+  );
+}
+
+export function updateTimezone(timezone: string) {
+  return request<TimezoneResponse>(
+    '/settings/timezone',
+    'PUT',
+    { timezone },
+  );
+}

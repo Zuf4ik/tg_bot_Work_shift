@@ -3,29 +3,71 @@ package repository
 import (
 	"testing"
 	"time"
+
+	"tg_bot/model"
 )
 
-func TestLocalTime(t *testing.T) {
-	startUTC := time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)
-	endUTC := time.Date(2026, 11, 11, 16, 0, 0, 0, time.UTC)
+func TestShiftTimezone(t *testing.T) {
+	startUTC := time.Date(
+		2026, 11, 11, 9, 0, 0, 0, time.UTC,
+	)
 
-	start := localTime(startUTC)
-	end := localTime(endUTC)
+	endUTC := startUTC.Add(7 * time.Hour)
 
-	if start.Format("15:04") != "14:00" ||
-		end.Format("15:04") != "21:00" {
-		t.Fatalf(
-			"ожидалось 14:00–21:00, получено %s–%s",
-			start.Format("15:04"),
-			end.Format("15:04"),
-		)
+	tests := []struct {
+		zone  string
+		start string
+		end   string
+	}{
+		{
+			"Asia/Yekaterinburg",
+			"2026-11-11 14:00",
+			"2026-11-11 21:00",
+		},
+		{
+			"Europe/Kaliningrad",
+			"2026-11-11 11:00",
+			"2026-11-11 18:00",
+		},
+		{
+			"Asia/Vladivostok",
+			"2026-11-11 19:00",
+			"2026-11-12 02:00",
+		},
 	}
 
-	if !start.Equal(startUTC) || !end.Equal(endUTC) {
-		t.Fatal("при преобразовании часового пояса изменился момент времени")
-	}
+	for _, tt := range tests {
+		t.Run(tt.zone, func(t *testing.T) {
+			shift := model.Shift{
+				StartTime: startUTC,
+				EndTime:   endUTC,
+				Timezone:  tt.zone,
+			}
 
-	if start.Location().String() != "Asia/Yekaterinburg" {
-		t.Fatalf("неверный часовой пояс: %s", start.Location())
+			localized, err := shift.InStoredTimezone()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			const layout = "2006-01-02 15:04"
+
+			if localized.StartTime.Format(layout) != tt.start ||
+				localized.EndTime.Format(layout) != tt.end {
+				t.Fatalf(
+					"неверное время смены: %s — %s",
+					localized.StartTime,
+					localized.EndTime,
+				)
+			}
+
+			if !localized.StartTime.Equal(startUTC) ||
+				!localized.EndTime.Equal(endUTC) {
+				t.Fatal("изменился фактический момент времени")
+			}
+
+			if localized.StartTime.Location().String() != tt.zone {
+				t.Fatal("неверный часовой пояс")
+			}
+		})
 	}
 }

@@ -4,7 +4,7 @@ import type { Shift, ShiftDraft } from './api';
 import type { Editor } from './components/ShiftEditor';
 import type { Page } from './components/navigation/BottomNavigation';
 
-import { dayInUfa, timeInUfa } from './date';
+import { dayInTimezone, timeInTimezone } from './date';
 
 import { AppHeader } from './components/AppHeader';
 import { Footer } from './components/Footer';
@@ -24,6 +24,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { useTelegram } from './hooks/useTelegram';
 import { useCalendar } from './hooks/useCalendar';
 import { useShifts } from './hooks/useShifts';
+
+import { useTimezone } from './hooks/useTimezone';
 
 
 export default function App() {
@@ -79,9 +81,15 @@ function AppContent({
 }: {
   preview: boolean;
 }) {
-  const calendar = useCalendar();
-  const data = useShifts(calendar.month, preview);
-
+  const timezone = useTimezone(preview);
+  const calendar = useCalendar(
+    timezone.value ?? 'Asia/Yekaterinburg',
+  );
+  const data = useShifts(
+    calendar.month,
+    preview,
+    timezone.value ?? 'Asia/Yekaterinburg',
+  );
 
   const [page, setPage] = useState<Page>('calendar');
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -193,13 +201,14 @@ function AppContent({
           <SettingsPage
             user={data.user}
             preview={preview}
-            saving={data.saving}
+            saving={data.saving || timezone.saving}
             onUpdateRate={handleUpdateRate}
+            timezone={timezone}
           />
         )}
       </main>
 
-      <Footer />
+      <Footer timezone={timezone.value} />
 
       <BottomNavigation
         page={page}
@@ -213,6 +222,11 @@ function AppContent({
 
       {editor && (
         <ShiftEditor
+          timezone={
+            editor.shift?.timezone ??
+            timezone.value ??
+            'Asia/Yekaterinburg'
+          }
           key={`${editor.shift?.id ?? 'new'}-${editor.day}`}
           editor={editor}
           busy={data.saving}
@@ -230,9 +244,18 @@ function AppContent({
         <ConfirmModal
           title="Удалить смену?"
           message={
-            `Смена за ${dayInUfa(deleteTarget.start_time)}\n` +
-            `${timeInUfa(deleteTarget.start_time)} — ` +
-            `${timeInUfa(deleteTarget.end_time)}\n\n` +
+            `Смена за ${dayInTimezone(
+              deleteTarget.start_time,
+              deleteTarget.timezone,
+            )}\n` +
+            `${timeInTimezone(
+              deleteTarget.start_time,
+              deleteTarget.timezone,
+            )} — ` +
+            `${timeInTimezone(
+              deleteTarget.end_time,
+              deleteTarget.timezone,
+            )}\n\n` +
             'Это действие нельзя отменить.'
           }
           confirmText="Удалить"

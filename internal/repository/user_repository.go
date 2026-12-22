@@ -3,9 +3,10 @@ package repository
 import (
 	"context"
 	"errors"
-
+	"tg_bot/internal/timezone"
 	"tg_bot/internal/validation"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -64,4 +65,66 @@ func (r *UserRepository) GetHourlyRate(
 	err := r.db.QueryRow(ctx, query, telegramID).Scan(&rate)
 
 	return rate, err
+}
+
+func (r *UserRepository) SetTimezone(
+	ctx context.Context,
+	telegramID int64,
+	tz string,
+) error {
+	if telegramID <= 0 {
+		return errors.New("некорректный Telegram ID")
+	}
+
+	if _, err := timezone.Load(tz); err != nil {
+		return err
+	}
+
+	query := `
+		INSERT INTO users (telegram_id, timezone)
+		VALUES ($1, $2)
+		ON CONFLICT (telegram_id)
+		DO UPDATE SET timezone = EXCLUDED.timezone
+	`
+
+	_, err := r.db.Exec(ctx, query, telegramID, tz)
+
+	return err
+}
+
+func (r *UserRepository) GetTimezone(
+	ctx context.Context,
+	telegramID int64,
+) (string, error) {
+	if telegramID <= 0 {
+		return "", errors.New("некорректный Telegram ID")
+	}
+
+	var tz string
+
+	query := `
+		SELECT timezone
+		FROM users
+		WHERE telegram_id = $1
+	`
+
+	err := r.db.QueryRow(
+		ctx,
+		query,
+		telegramID,
+	).Scan(&tz)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return timezone.Default, nil
+	}
+
+	if err != nil {
+		return "", err
+	}
+
+	if _, err := timezone.Load(tz); err != nil {
+		return "", err
+	}
+
+	return tz, nil
 }

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"tg_bot/model"
 	"time"
 )
 
@@ -13,16 +15,7 @@ func parseMonthPeriod(
 			errors.New("month must be YYYY-MM")
 	}
 
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-
-	start, err := time.ParseInLocation(
-		"2006-01",
-		value,
-		loc,
-	)
+	start, err := time.Parse("2006-01", value)
 
 	if err != nil ||
 		start.Year() < 2020 ||
@@ -35,4 +28,46 @@ func parseMonthPeriod(
 	end := start.AddDate(0, 1, 0)
 
 	return start, end, nil
+}
+
+func shiftsInLocalMonth(
+	shifts []model.Shift,
+	month string,
+) ([]model.Shift, error) {
+	result := make([]model.Shift, 0, len(shifts))
+
+	for _, shift := range shifts {
+		localized, err := shift.InStoredTimezone()
+		if err != nil {
+			return nil, err
+		}
+
+		if localized.StartTime.Format("2006-01") == month {
+			result = append(result, localized)
+		}
+	}
+
+	return result, nil
+}
+
+func (a *miniAppAPI) getLocalMonthShifts(
+	ctx context.Context,
+	userID int64,
+	monthStart time.Time,
+) ([]model.Shift, error) {
+	start := time.Date(
+		monthStart.Year(),
+		monthStart.Month(),
+		1, 0, 0, 0, 0,
+		time.UTC,
+	)
+
+	end := start.AddDate(0, 1, 0)
+
+	return a.shifts.GetShiftsByLocalDates(
+		ctx,
+		userID,
+		start,
+		end,
+	)
 }

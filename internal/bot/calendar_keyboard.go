@@ -135,8 +135,9 @@ func buildCalendarDayKeyboardForMode(
 
 	// Создаём кнопку для каждой смены.
 	for _, shift := range shifts {
-		start := shift.StartTime.In(date.Location())
-		end := shift.EndTime.In(date.Location())
+		loc := calendarShiftLocation(shift, date.Location())
+		start := shift.StartTime.In(loc)
+		end := shift.EndTime.In(loc)
 
 		label := fmt.Sprintf(
 			"💼 %s — %s",

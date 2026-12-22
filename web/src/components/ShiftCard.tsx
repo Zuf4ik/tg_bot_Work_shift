@@ -1,5 +1,5 @@
 import type { Shift } from '../api';
-import { hours, money, timeInUfa } from '../date';
+import { hours, money, timeInTimezone } from '../date';
 
 interface ShiftCardProps {
   shift: Shift;
@@ -18,14 +18,17 @@ export function ShiftCard({
 
       <div className="shift-info">
         <strong>
-          {timeInUfa(shift.start_time)} —{' '}
-          {timeInUfa(shift.end_time)}
+          {timeInTimezone(shift.start_time, shift.timezone)}
+          {' — '}
+          {timeInTimezone(shift.end_time, shift.timezone)}
         </strong>
 
         <small>
           {hours(shift.hours)} · Перерыв{' '}
           {shift.break_minutes} мин
         </small>
+
+        <small>{shift.timezone}</small>
       </div>
 
       <div className="shift-side">

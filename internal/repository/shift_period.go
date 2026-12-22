@@ -48,7 +48,8 @@ func (r *ShiftRepository) GetShiftsByPeriod(
 			start_time,
 			end_time,
 			break_minutes,
-			hourly_rate
+			hourly_rate,
+timezone
 		FROM shifts
 		WHERE telegram_id = $1
 		  AND start_time >= $2
@@ -89,16 +90,20 @@ func (r *ShiftRepository) GetShiftsByPeriod(
 			&shift.EndTime,
 			&breakMinutes,
 			&shift.HourlyRate,
+			&shift.Timezone,
 		)
 		if err != nil {
 			return nil, err
 		}
 
-		shift.StartTime = localTime(shift.StartTime)
-		shift.EndTime = localTime(shift.EndTime)
 		shift.Break = time.Duration(breakMinutes) * time.Minute
 
-		shifts = append(shifts, shift)
+		localized, err := shift.InStoredTimezone()
+		if err != nil {
+			return nil, err
+		}
+
+		shifts = append(shifts, localized)
 	}
 
 	if err := rows.Err(); err != nil {

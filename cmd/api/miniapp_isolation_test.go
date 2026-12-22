@@ -463,6 +463,131 @@ func TestMiniAppHTTPIsolation(t *testing.T) {
 		}
 	})
 
+	t.Run("TimezoneIsolationAndHistory", func(t *testing.T) {
+		const settingsPath = "/api/miniapp/settings/timezone"
+
+		request(
+			t, http.MethodGet,
+			settingsPath, "", "",
+			http.StatusUnauthorized,
+		)
+
+		// Пользователь A пытается передать ID пользователя B.
+		request(
+			t, http.MethodPut,
+			fmt.Sprintf("%s?telegram_id=%d", settingsPath, userB),
+			authA,
+			`{"timezone":"Europe/Moscow"}`,
+			http.StatusOK,
+		)
+
+		for _, user := range []struct {
+			auth string
+			want string
+		}{
+			{authA, "Europe/Moscow"},
+			{authB, "Asia/Yekaterinburg"},
+		} {
+			rec := request(
+				t, http.MethodGet,
+				settingsPath, user.auth, "",
+				http.StatusOK,
+			)
+
+			var response timezoneRequest
+
+			if err := json.Unmarshal(
+				rec.Body.Bytes(), &response,
+			); err != nil {
+				t.Fatal(err)
+			}
+
+			if response.Timezone != user.want {
+				t.Fatal("нарушена изоляция часовых поясов")
+			}
+		}
+
+		// Некорректный часовой пояс отклоняется.
+		request(
+			t, http.MethodPut,
+			settingsPath, authA,
+			`{"timezone":"Mars/Olympus"}`,
+			http.StatusBadRequest,
+		)
+
+		// Создаём смену в новом часовом поясе.
+		rec := request(
+			t, http.MethodPost,
+			shiftsPath, authA,
+			`{
+			"start_time":"2025-12-11T09:00:00",
+			"end_time":"2025-12-11T17:00:00",
+			"break_minutes":0
+		}`,
+			http.StatusCreated,
+		)
+
+		var created miniAppShift
+
+		if err := json.Unmarshal(
+			rec.Body.Bytes(), &created,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		if created.ID <= 0 ||
+			created.Timezone != "Europe/Moscow" ||
+			created.StartTime != "2025-12-11T09:00:00+03:00" {
+			t.Fatalf("неверная смена: %+v", created)
+		}
+
+		// Повторно меняем часовой пояс пользователя.
+		request(
+			t, http.MethodPut,
+			settingsPath, authA,
+			`{"timezone":"Europe/Kaliningrad"}`,
+			http.StatusOK,
+		)
+
+		// Редактируем смену, сохраняя первоначальный пояс.
+		request(
+			t, http.MethodPut,
+			fmt.Sprintf("%s/%d", shiftsPath, created.ID),
+			authA,
+			`{
+			"start_time":"2025-12-11T10:00:00",
+			"end_time":"2025-12-11T18:00:00",
+			"break_minutes":0
+		}`,
+			http.StatusOK,
+		)
+
+		stored, err := shiftRepo.GetShiftByID(
+			ctx, created.ID, userA,
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if stored.Timezone != "Europe/Moscow" ||
+			stored.StartTime.UTC().Format("15:04") != "07:00" {
+			t.Fatal("часовой пояс смены изменился")
+		}
+
+		// Проверяем первоначальную смену пользователя.
+		oldShift, err := shiftRepo.GetShiftByID(
+			ctx, idA, userA,
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if oldShift.Timezone != "Asia/Yekaterinburg" ||
+			oldShift.StartTime.Format("15:04") != "09:00" {
+			t.Fatal("старая смена была изменена")
+		}
+	})
+
 	t.Run("MissingAuthorization", func(t *testing.T) {
 		request(
 			t, http.MethodGet,

@@ -2,7 +2,11 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import type { Shift, ShiftDraft } from '../api';
-import { dayInUfa, timeInUfa, moveDay } from '../date';
+import {
+  dayInTimezone,
+  timeInTimezone,
+  moveDay,
+} from '../date';
 
 export type Editor = {
   shift: Shift | null;
@@ -12,6 +16,7 @@ export type Editor = {
 interface ShiftEditorProps {
   editor: Editor;
   busy: boolean;
+  timezone: string;
   onClose: () => void;
   onSave: (draft: ShiftDraft) => void;
   onError: (message: string) => void;
@@ -19,10 +24,21 @@ interface ShiftEditorProps {
 
 function shiftToForm(shift: Shift | null, day: string) {
   return {
-    day: shift ? dayInUfa(shift.start_time) : day,
-    start: shift ? timeInUfa(shift.start_time) : '09:00',
-    end: shift ? timeInUfa(shift.end_time) : '18:00',
-    breakMinutes: shift ? String(shift.break_minutes) : '30',
+    day: shift
+      ? dayInTimezone(shift.start_time, shift.timezone)
+      : day,
+
+    start: shift
+      ? timeInTimezone(shift.start_time, shift.timezone)
+      : '09:00',
+
+    end: shift
+      ? timeInTimezone(shift.end_time, shift.timezone)
+      : '18:00',
+
+    breakMinutes: shift
+      ? String(shift.break_minutes)
+      : '30',
   };
 }
 
@@ -32,6 +48,7 @@ function startOfDay(day: string, time: string) {
 
 export function ShiftEditor({
   editor,
+  timezone,
   busy,
   onClose,
   onSave,
@@ -144,6 +161,10 @@ export function ShiftEditor({
         </div>
 
         <form onSubmit={submit} noValidate>
+          <div className="timezone-current">
+            <span>Часовой пояс смены</span>
+            <strong>{timezone}</strong>
+          </div>
           <label>
             Дата
 

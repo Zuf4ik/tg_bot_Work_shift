@@ -6,7 +6,6 @@ import (
 	"log"
 	"strconv"
 	"strings"
-	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 )
@@ -103,9 +102,7 @@ func (b *Bot) handleDeleteCallback(callback *tgbotapi.CallbackQuery) {
 			return
 		}
 
-		month := shift.StartTime.In(
-			time.FixedZone("Уфа", 5*60*60),
-		).Format("2006-01")
+		month := shift.StartTime.Format("2006-01")
 
 		err = b.shiftService.DeleteShift(
 			context.Background(),

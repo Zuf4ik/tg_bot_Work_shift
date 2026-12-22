@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"tg_bot/internal/timezone"
+
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 )
 
@@ -19,46 +21,45 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 	chatID := callback.Message.Chat.ID
 	messageID := callback.Message.MessageID
 
-	// Проверяем, что пользователь нажал кнопку
-	// действующего календаря.
 	if !b.isActiveInlineMessage(chatID, messageID) {
 		b.answerCallback(callback.ID, "Календарь устарел")
 		return
 	}
 
-	// Календарь и сведения о сменах доступны только владельцу чата.
 	if callback.From == nil || callback.From.ID != chatID {
 		b.answerCallback(callback.ID, "Нет доступа")
 		return
 	}
 
 	data := callback.Data
-
 	mode := CalendarModeShifts
 
 	switch {
 	case strings.HasPrefix(data, "calendar:extras:"):
 		mode = CalendarModeExtras
-		data = strings.TrimPrefix(data, "calendar:extras:")
-		data = "calendar:" + data
+		data = "calendar:" +
+			strings.TrimPrefix(data, "calendar:extras:")
 
 	case strings.HasPrefix(data, "calendar:add:day:"),
 		strings.HasPrefix(data, "calendar:add:month:"):
 		mode = CalendarModeAdd
-		data = strings.TrimPrefix(data, "calendar:add:")
-		data = "calendar:" + data
+		data = "calendar:" +
+			strings.TrimPrefix(data, "calendar:add:")
 
 	case strings.HasPrefix(data, "calendar:edit:"):
 		mode = CalendarModeEdit
-		data = "calendar:" + strings.TrimPrefix(data, "calendar:edit:")
+		data = "calendar:" +
+			strings.TrimPrefix(data, "calendar:edit:")
 
 	case strings.HasPrefix(data, "calendar:delete:"):
 		mode = CalendarModeDelete
-		data = "calendar:" + strings.TrimPrefix(data, "calendar:delete:")
+		data = "calendar:" +
+			strings.TrimPrefix(data, "calendar:delete:")
 
 	case strings.HasPrefix(data, "calendar:shifts:"):
 		mode = CalendarModeShifts
-		data = "calendar:" + strings.TrimPrefix(data, "calendar:shifts:")
+		data = "calendar:" +
+			strings.TrimPrefix(data, "calendar:shifts:")
 	}
 
 	if data == "calendar:noop" {
@@ -66,30 +67,30 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 		return
 	}
 
+	// Дополнительные работы.
 	if strings.HasPrefix(data, "calendar:extra:") {
-		shiftIDText := strings.TrimPrefix(data, "calendar:extra:")
+		shiftIDText := strings.TrimPrefix(
+			data,
+			"calendar:extra:",
+		)
 
 		shiftID, err := strconv.Atoi(shiftIDText)
 		if err != nil || shiftID <= 0 {
 			b.answerCallback(callback.ID, "Некорректный ID смены")
-			return
-		}
-
-		if callback.From.ID != chatID {
-			b.answerCallback(callback.ID, "Нет доступа")
 			return
 		}
 
 		b.answerCallback(callback.ID, "")
-
-		// Используем уже существующий обработчик доп. работ.
 		b.handleExtraShift(callback, shiftID)
 		return
 	}
 
+	// Открытие карточки смены.
 	if strings.HasPrefix(data, "calendar:shift:") {
-		// Преобразуем ID смены из строки в число.
-		shiftIDText := strings.TrimPrefix(data, "calendar:shift:")
+		shiftIDText := strings.TrimPrefix(
+			data,
+			"calendar:shift:",
+		)
 
 		shiftID, err := strconv.Atoi(shiftIDText)
 		if err != nil || shiftID <= 0 {
@@ -97,13 +98,6 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 			return
 		}
 
-		// Проверяем, что календарь принадлежит пользователю.
-		if callback.From.ID != chatID {
-			b.answerCallback(callback.ID, "Нет доступа")
-			return
-		}
-
-		// Получаем только смену текущего пользователя.
 		shift, err := b.shiftService.GetShiftByID(
 			context.Background(),
 			shiftID,
@@ -114,8 +108,8 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 			return
 		}
 
-		// Используем часовой пояс сохранённой смены.
-		loc, err := time.LoadLocation("Asia/Yekaterinburg")
+		// Используем сохранённый часовой пояс смены.
+		loc, err := timezone.Load(shift.Timezone)
 		if err != nil {
 			log.Println("ошибка загрузки часового пояса:", err)
 			b.answerCallback(callback.ID, "Ошибка обработки времени")
@@ -123,7 +117,6 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 		}
 
 		start := shift.StartTime.In(loc)
-
 		text := formatCalendarShift(*shift, loc)
 
 		keyboard := buildCalendarShiftKeyboard(
@@ -148,28 +141,19 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 		return
 	}
 
-	// Обработку выбранной даты добавим следующим шагом.
-
+	// Открытие выбранного календарного дня.
 	if strings.HasPrefix(data, "calendar:day:") {
-		loc, err := time.LoadLocation("Asia/Yekaterinburg")
-		if err != nil {
-			b.answerCallback(callback.ID, "Ошибка часового пояса")
-			return
-		}
-
-		dateText := strings.TrimPrefix(data, "calendar:day:")
-
-		date, err := time.ParseInLocation(
-			"2006-01-02",
-			dateText,
-			loc,
+		dateText := strings.TrimPrefix(
+			data,
+			"calendar:day:",
 		)
+
+		date, err := time.Parse("2006-01-02", dateText)
 		if err != nil || date.Year() < 2020 || date.Year() > 2036 {
 			b.answerCallback(callback.ID, "Некорректная дата")
 			return
 		}
 
-		// Получаем информацию о сменах за выбранный день.
 		text, err := b.buildCalendarDayText(chatID, date)
 		if err != nil {
 			log.Println("ошибка получения смен за день:", err)
@@ -177,21 +161,11 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 			return
 		}
 
-		ctx := context.Background()
-
-		// Получаем смены только за выбранный день.
-		dayStart := time.Date(
-			date.Year(),
-			date.Month(),
-			date.Day(),
-			0, 0, 0, 0,
-			date.Location(),
-		)
-
+		dayStart := date
 		dayEnd := dayStart.AddDate(0, 0, 1)
 
-		shifts, err := b.shiftService.GetShiftsByPeriod(
-			ctx,
+		shifts, err := b.shiftService.GetShiftsByLocalDates(
+			context.Background(),
 			chatID,
 			dayStart,
 			dayEnd,
@@ -202,19 +176,17 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 			return
 		}
 
-		// Оставляем смены только выбранного дня.
-		dayShifts := shifts
+		keyboard := buildCalendarDayKeyboardForMode(
+			date,
+			shifts,
+			mode,
+		)
 
-		// Создаём кнопки для каждой найденной смены.
-		keyboard := buildCalendarDayKeyboardForMode(date, dayShifts, mode)
-
-		// Обновляем существующее сообщение.
 		edit := tgbotapi.NewEditMessageText(
 			chatID,
 			messageID,
 			text,
 		)
-
 		edit.ReplyMarkup = &keyboard
 
 		if _, err := b.api.Send(edit); err != nil {
@@ -227,29 +199,21 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 		return
 	}
 
+	// Добавление смены за выбранную дату.
 	if strings.HasPrefix(data, "calendar:add:") {
-		loc, err := time.LoadLocation("Asia/Yekaterinburg")
-		if err != nil {
-			b.answerCallback(callback.ID, "Ошибка часового пояса")
-			return
-		}
-
-		dateText := strings.TrimPrefix(data, "calendar:add:")
-
-		date, err := time.ParseInLocation(
-			"2006-01-02",
-			dateText,
-			loc,
+		dateText := strings.TrimPrefix(
+			data,
+			"calendar:add:",
 		)
+
+		date, err := time.Parse("2006-01-02", dateText)
 		if err != nil || date.Year() < 2020 || date.Year() > 2036 {
 			b.answerCallback(callback.ID, "Некорректная дата")
 			return
 		}
 
-		// Завершаем предыдущий сценарий.
 		b.resetUserFlow(chatID)
 
-		// Начинаем добавление смены с выбранной датой.
 		b.userStates[chatID] = &UserState{
 			Step:      "waiting_start_time",
 			StartTime: startOfShiftDay(date),
@@ -273,24 +237,18 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 		return
 	}
 
+	// Переключение календарного месяца.
 	if !strings.HasPrefix(data, "calendar:month:") {
 		b.answerCallback(callback.ID, "Неизвестная команда")
 		return
 	}
 
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
-	if err != nil {
-		b.answerCallback(callback.ID, "Ошибка часового пояса")
-		return
-	}
-
-	monthText := strings.TrimPrefix(data, "calendar:month:")
-
-	month, err := time.ParseInLocation(
-		"2006-01",
-		monthText,
-		loc,
+	monthText := strings.TrimPrefix(
+		data,
+		"calendar:month:",
 	)
+
+	month, err := time.Parse("2006-01", monthText)
 	if err != nil || month.Year() < 2020 || month.Year() > 2036 {
 		b.answerCallback(callback.ID, "Некорректный месяц")
 		return
@@ -298,11 +256,11 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 
 	ctx := context.Background()
 
-	// Получаем смены выбранного месяца.
 	monthStart := calendarMonthStart(month)
 	monthEnd := monthStart.AddDate(0, 1, 0)
 
-	shifts, err := b.shiftService.GetShiftsByPeriod(
+	// Получаем смены по их сохранённым местным датам.
+	shifts, err := b.shiftService.GetShiftsByLocalDates(
 		ctx,
 		chatID,
 		monthStart,
@@ -314,7 +272,6 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 		return
 	}
 
-	// Рассчитываем часы и зарплату за выбранный месяц.
 	stats, err := b.calculateCalendarMonthStats(
 		ctx,
 		callback.From.ID,
@@ -327,11 +284,13 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 		return
 	}
 
-	// Определяем дни, в которые есть смены.
 	busyDays := calendarBusyDaysFromShifts(shifts, month)
 
-	// Создаём календарь с отметками рабочих дней.
-	keyboard := buildShiftCalendarForMode(month, busyDays, mode)
+	keyboard := buildShiftCalendarForMode(
+		month,
+		busyDays,
+		mode,
+	)
 
 	edit := tgbotapi.NewEditMessageText(
 		chatID,
@@ -342,6 +301,7 @@ func (b *Bot) handleShiftCalendarCallback(callback *tgbotapi.CallbackQuery) {
 	edit.ReplyMarkup = &keyboard
 
 	if _, err := b.api.Send(edit); err != nil {
+		log.Println("ошибка обновления календаря:", err)
 		b.answerCallback(callback.ID, "Ошибка обновления календаря")
 		return
 	}

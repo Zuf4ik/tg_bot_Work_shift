@@ -5,9 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
+	"tg_bot/internal/timezone"
 	"tg_bot/model"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ShiftRepository struct {
@@ -20,20 +21,32 @@ func NewShiftRepository(db *pgxpool.Pool) *ShiftRepository {
 	}
 }
 
-func (r *ShiftRepository) CreateShift(ctx context.Context, shift model.Shift) (int, error) {
+func (r *ShiftRepository) CreateShift(
+	ctx context.Context,
+	shift model.Shift,
+) (int, error) {
+	if shift.Timezone == "" {
+		shift.Timezone = timezone.Default
+	}
+
+	if _, err := timezone.Load(shift.Timezone); err != nil {
+		return 0, err
+	}
+
 	var id int
 
 	query := `
-    INSERT INTO shifts (
-        telegram_id,
-        start_time,
-        end_time,
-        break_minutes,
-        hourly_rate
-    )
-    VALUES ($1, $2, $3, $4, $5)
-    RETURNING id
-`
+		INSERT INTO shifts (
+			telegram_id,
+			start_time,
+			end_time,
+			break_minutes,
+			hourly_rate,
+			timezone
+		)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id
+	`
 
 	err := r.db.QueryRow(
 		ctx,
@@ -43,6 +56,7 @@ func (r *ShiftRepository) CreateShift(ctx context.Context, shift model.Shift) (i
 		shift.EndTime,
 		int(shift.Break.Minutes()),
 		shift.HourlyRate,
+		shift.Timezone,
 	).Scan(&id)
 
 	if err != nil {
@@ -120,10 +134,11 @@ func (r *ShiftRepository) GetShiftByID(
 	telegramID int64,
 ) (*model.Shift, error) {
 	query := `
-		SELECT id, telegram_id, start_time, end_time, break_minutes, hourly_rate
-		FROM shifts
-		WHERE id = $1 AND telegram_id = $2
-	`
+	SELECT id, telegram_id, start_time, end_time,
+	       break_minutes, hourly_rate, timezone
+	FROM shifts
+	WHERE id = $1 AND telegram_id = $2
+`
 
 	var shift model.Shift
 	var breakMinutes int
@@ -140,18 +155,22 @@ func (r *ShiftRepository) GetShiftByID(
 		&shift.EndTime,
 		&breakMinutes,
 		&shift.HourlyRate,
+		&shift.Timezone,
 	)
 
 	if err != nil {
 		return nil, err
 	}
 
-	shift.StartTime = localTime(shift.StartTime)
-	shift.EndTime = localTime(shift.EndTime)
-
 	shift.Break = time.Duration(breakMinutes) * time.Minute
 
-	return &shift, nil
+	localized, err := shift.InStoredTimezone()
+	if err != nil {
+		return nil, err
+	}
+
+	return &localized, nil
+
 }
 
 // HasOverlappingShift проверяет наличие пересекающихся
@@ -196,13 +215,4 @@ func (r *ShiftRepository) HasOverlappingShift(
 	}
 
 	return exists, nil
-}
-
-func localTime(t time.Time) time.Time {
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
-	if err != nil {
-		return t
-	}
-
-	return t.In(loc)
 }

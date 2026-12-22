@@ -42,7 +42,8 @@ func (r *ShiftRepository) GetShiftsPaginated(
 			start_time,
 			end_time,
 			break_minutes,
-			hourly_rate
+			hourly_rate,
+timezone
 		FROM shifts
 		WHERE telegram_id = $1
 		ORDER BY start_time DESC, id DESC
@@ -74,16 +75,20 @@ func (r *ShiftRepository) GetShiftsPaginated(
 			&shift.EndTime,
 			&breakMinutes,
 			&shift.HourlyRate,
+			&shift.Timezone,
 		)
 		if err != nil {
 			return nil, err
 		}
 
-		shift.StartTime = localTime(shift.StartTime)
-		shift.EndTime = localTime(shift.EndTime)
 		shift.Break = time.Duration(breakMinutes) * time.Minute
 
-		shifts = append(shifts, shift)
+		localized, err := shift.InStoredTimezone()
+		if err != nil {
+			return nil, err
+		}
+
+		shifts = append(shifts, localized)
 	}
 
 	if err := rows.Err(); err != nil {

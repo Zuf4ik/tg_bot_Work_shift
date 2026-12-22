@@ -96,3 +96,48 @@ func TestCalculateMonthlyHoursInvalidMonth(t *testing.T) {
 		t.Fatal("ожидалась ошибка для некорректного месяца")
 	}
 }
+
+func TestCalculateMonthlyHoursByTimezone(t *testing.T) {
+	shifts := []model.Shift{
+		{
+			StartTime: time.Date(
+				2026, 1, 31, 19, 0, 0, 0, time.UTC,
+			),
+			EndTime: time.Date(
+				2026, 1, 31, 20, 0, 0, 0, time.UTC,
+			),
+			Timezone: "Europe/Moscow",
+		},
+		{
+			StartTime: time.Date(
+				2026, 1, 31, 20, 0, 0, 0, time.UTC,
+			),
+			EndTime: time.Date(
+				2026, 1, 31, 22, 0, 0, 0, time.UTC,
+			),
+			Timezone: "Asia/Yekaterinburg",
+		},
+	}
+
+	january, err := CalculateMonthlyHours(
+		shifts, 2026, time.January,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	february, err := CalculateMonthlyHours(
+		shifts, 2026, time.February,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if january != 1 || february != 2 {
+		t.Fatalf(
+			"январь: %.2f, февраль: %.2f; ожидалось 1 и 2",
+			january,
+			february,
+		)
+	}
+}

@@ -23,7 +23,16 @@ func CalculateMonthlyHours(
 	var totalHours float64
 
 	for _, shift := range shifts {
-		start := shift.StartTime
+		localized, err := shift.InStoredTimezone()
+		if err != nil {
+			return 0, fmt.Errorf(
+				"ошибка часового пояса смены %d: %w",
+				shift.ID,
+				err,
+			)
+		}
+
+		start := localized.StartTime
 
 		// Пока относим смену к месяцу её начала,
 		// как в существующем отчёте.
@@ -31,7 +40,7 @@ func CalculateMonthlyHours(
 			continue
 		}
 
-		hours, err := CalculateHours(shift)
+		hours, err := CalculateHours(localized)
 		if err != nil {
 			return 0, fmt.Errorf(
 				"ошибка расчёта смены %d: %w",

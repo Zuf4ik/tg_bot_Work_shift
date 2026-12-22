@@ -1,10 +1,13 @@
 import type { CurrentUser } from '../api';
 import { RateSettings } from '../components/settings/RateSettings';
+import { TimezoneSettings } from '../components/settings/TimezoneSettings';
+import type { TimezoneState } from '../hooks/useTimezone';
 
 interface SettingsPageProps {
   user: CurrentUser | null;
   preview: boolean;
   saving: boolean;
+  timezone: TimezoneState;
   onUpdateRate: (rate: number) => Promise<boolean>;
 }
 
@@ -13,6 +16,7 @@ export function SettingsPage({
   preview,
   saving,
   onUpdateRate,
+  timezone,
 }: SettingsPageProps) {
   return (
     <section className="settings-page">
@@ -82,14 +86,11 @@ export function SettingsPage({
       </h3>
 
       <div className="settings-group">
-        <div className="settings-row">
-          <div>
-            <strong>Часовой пояс</strong>
-            <small>Уфа, Екатеринбург</small>
-          </div>
-
-          <span>UTC+5</span>
-        </div>
+        <TimezoneSettings
+          key={timezone.value ?? 'loading'}
+          state={timezone}
+          busy={saving}
+        />
 
         <div className="settings-row">
           <strong>Перерыв по умолчанию</strong>

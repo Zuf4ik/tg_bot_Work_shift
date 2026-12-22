@@ -21,7 +21,8 @@ func calculateCalendarPlannedHours(
 	var plannedHours float64
 
 	for _, shift := range shifts {
-		start := shift.StartTime.In(month.Location())
+		loc := calendarShiftLocation(shift, month.Location())
+		start := shift.StartTime.In(loc)
 
 		// Учитываем только смены выбранного месяца.
 		if !shiftInMonth(start, month) {
@@ -168,15 +169,14 @@ func shouldCountCalendarShift(
 	month time.Time,
 	now time.Time,
 ) bool {
-	// Смена должна начинаться в выбранном месяце.
-	if !shiftInMonth(
-		shift.StartTime.In(month.Location()),
-		month,
-	) {
+	loc := calendarShiftLocation(shift, month.Location())
+	start := shift.StartTime.In(loc)
+
+	if start.Year() != month.Year() ||
+		start.Month() != month.Month() {
 		return false
 	}
 
-	// Незавершённые и будущие смены не учитываем.
 	if shift.EndTime.After(now) {
 		return false
 	}
@@ -217,7 +217,8 @@ func calendarBusyDaysFromShifts(
 	busyDays := make(map[int]bool)
 
 	for _, shift := range shifts {
-		start := shift.StartTime.In(month.Location())
+		loc := calendarShiftLocation(shift, month.Location())
+		start := shift.StartTime.In(loc)
 
 		if shiftInMonth(start, month) {
 			busyDays[start.Day()] = true

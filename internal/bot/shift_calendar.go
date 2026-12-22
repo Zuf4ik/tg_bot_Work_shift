@@ -38,13 +38,20 @@ func (b *Bot) handleShiftCalendarForMode(
 	message *tgbotapi.Message,
 	mode CalendarMode,
 ) {
-	loc, err := time.LoadLocation("Asia/Yekaterinburg")
+	loc, err := b.getUserLocation(message.Chat.ID)
 	if err != nil {
 		log.Println("ошибка загрузки часового пояса:", err)
 		return
 	}
 
-	month := time.Now().In(loc)
+	now := time.Now().In(loc)
+
+	month := time.Date(
+		now.Year(),
+		now.Month(),
+		1, 0, 0, 0, 0,
+		time.UTC,
+	)
 
 	ctx := context.Background()
 
@@ -52,7 +59,7 @@ func (b *Bot) handleShiftCalendarForMode(
 	monthStart := calendarMonthStart(month)
 	monthEnd := monthStart.AddDate(0, 1, 0)
 
-	shifts, err := b.shiftService.GetShiftsByPeriod(
+	shifts, err := b.shiftService.GetShiftsByLocalDates(
 		ctx,
 		message.Chat.ID,
 		monthStart,

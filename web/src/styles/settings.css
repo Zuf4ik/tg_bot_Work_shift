@@ -152,3 +152,46 @@
   font-size: 12px;
   margin: 0;
 }
+
+
+.timezone-select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  min-height: 48px;
+  background: #0e1929;
+  border: 1px solid #3b5064;
+  border-radius: 12px;
+  color: #f3f6ff;
+  font-size: 15px;
+  color-scheme: dark;
+}
+
+.timezone-select:focus {
+  outline: none;
+  border-color: #70e8b8;
+}
+
+.timezone-select:disabled {
+  opacity: .6;
+}
+
+.timezone-current {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #70e8b810;
+  border: 1px solid #70e8b830;
+}
+
+.timezone-current span {
+  color: #8898ad;
+  font-size: 12px;
+}
+
+.timezone-current strong {
+  color: #70e8b8;
+  font-size: 14px;
+}

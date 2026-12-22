@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { Shift } from '../api';
 import type { Editor } from '../components/ShiftEditor';
 
-import { dayInUfa } from '../date';
+import { dayInTimezone } from '../date';
 
 import { MonthOverview } from '../components/MonthOverview';
 import { ShiftCalendar } from '../components/ShiftCalendar';
@@ -34,7 +34,10 @@ export function CalendarPage({
       data.shifts
         .filter(
           (shift) =>
-            dayInUfa(shift.start_time) === calendar.selectedDay,
+            dayInTimezone(
+              shift.start_time,
+              shift.timezone,
+            ) === calendar.selectedDay,
         )
         .sort(
           (a, b) =>
@@ -47,8 +50,11 @@ export function CalendarPage({
   const daysWithShifts = useMemo(
     () =>
       new Set(
-        data.shifts.map(
-          (shift) => dayInUfa(shift.start_time),
+        data.shifts.map((shift) =>
+          dayInTimezone(
+            shift.start_time,
+            shift.timezone,
+          ),
         ),
       ),
     [data.shifts],

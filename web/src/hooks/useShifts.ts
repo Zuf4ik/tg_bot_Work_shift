@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { hasOverlappingShift } from '../utils/validation';
 import { moveMonth } from '../date';
 import { client } from '../api';
 
@@ -13,7 +12,7 @@ import type {
 
 import type { Editor } from '../components/ShiftEditor';
 
-import { dayInUfa } from '../date';
+import { dayInTimezone } from '../date';
 
 import {
   demoData,
@@ -24,6 +23,7 @@ import {
 export function useShifts(
   month: string,
   preview: boolean,
+  timezone: string,
 ) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [shifts, setShifts] = useState<Shift[]>([]);
@@ -130,40 +130,43 @@ export function useShifts(
       if (preview) {
         const targetMonth = draft.start_time.slice(0, 7);
 
-        // Проверяем также соседние месяцы,
-        // поскольку ночная смена может пересекать их границы.
+        const nextShift = toDemoShift(
+          editor.shift?.id ?? ++demoNextId.current,
+          draft,
+          editor.shift?.hourly_rate ??
+          user?.hourly_rate ?? 300,
+          editor.shift?.timezone ?? timezone,
+        );
+
         const monthsToCheck = [
           moveMonth(targetMonth, -1),
           targetMonth,
           moveMonth(targetMonth, 1),
         ];
 
-        const existingShifts = monthsToCheck.flatMap((m) =>
-          demoMonths.current.get(m) ?? demoData(m),
+        const existingShifts = monthsToCheck.flatMap(
+          (m) => demoMonths.current.get(m) ?? demoData(m),
         );
 
-        if (
-          hasOverlappingShift(
-            existingShifts,
-            draft,
-            editor.shift?.id,
-          )
-        ) {
+        const overlaps = existingShifts.some(
+          (shift) =>
+            shift.id !== editor.shift?.id &&
+            Date.parse(shift.start_time) <
+            Date.parse(nextShift.end_time) &&
+            Date.parse(shift.end_time) >
+            Date.parse(nextShift.start_time),
+        );
+
+        if (overlaps) {
           throw new Error(
             'Эта смена пересекается с уже сохранённой сменой',
           );
         }
 
-        const nextShift = toDemoShift(
-          editor.shift?.id ?? ++demoNextId.current,
-          draft,
-          editor.shift?.hourly_rate ??
-          user?.hourly_rate ?? 300,
-        );
-
         if (editor.shift) {
-          const originalMonth = dayInUfa(
+          const originalMonth = dayInTimezone(
             editor.shift.start_time,
+            editor.shift.timezone,
           ).slice(0, 7);
 
           const previous =
@@ -194,7 +197,6 @@ export function useShifts(
       }
 
       refresh();
-
       return true;
     } catch (e) {
       setError(
@@ -211,47 +213,48 @@ export function useShifts(
   }
 
   async function remove(shift: Shift): Promise<boolean> {
-  if (mutationLock.current) return false;
+    if (mutationLock.current) return false;
 
-  mutationLock.current = true;
-  setSaving(true);
-  setError('');
+    mutationLock.current = true;
+    setSaving(true);
+    setError('');
 
-  try {
-    if (preview) {
-      const targetMonth = dayInUfa(
-        shift.start_time,
-      ).slice(0, 7);
+    try {
+      if (preview) {
+        const targetMonth = dayInTimezone(
+          shift.start_time,
+          shift.timezone,
+        ).slice(0, 7);
 
-      const entries =
-        demoMonths.current.get(targetMonth) ?? [];
+        const entries =
+          demoMonths.current.get(targetMonth) ?? [];
 
-      demoMonths.current.set(
-        targetMonth,
-        entries.filter(
-          (item) => item.id !== shift.id,
-        ),
+        demoMonths.current.set(
+          targetMonth,
+          entries.filter(
+            (item) => item.id !== shift.id,
+          ),
+        );
+      } else {
+        await client.remove(shift.id);
+      }
+
+      refresh();
+
+      return true;
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : 'Не удалось удалить смену',
       );
-    } else {
-      await client.remove(shift.id);
+
+      return false;
+    } finally {
+      mutationLock.current = false;
+      setSaving(false);
     }
-
-    refresh();
-
-    return true;
-  } catch (e) {
-    setError(
-      e instanceof Error
-        ? e.message
-        : 'Не удалось удалить смену',
-    );
-
-    return false;
-  } finally {
-    mutationLock.current = false;
-    setSaving(false);
   }
-}
 
   async function updateRate(rate: number): Promise<boolean> {
     if (mutationLock.current) return false;

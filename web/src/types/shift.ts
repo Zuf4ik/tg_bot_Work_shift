@@ -6,6 +6,7 @@ export interface Shift {
   hourly_rate: number;
   hours: number;
   salary: number;
+  timezone: string;
 }
 
 export interface ShiftDraft {
