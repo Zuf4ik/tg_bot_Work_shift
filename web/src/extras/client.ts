@@ -12,8 +12,15 @@ const demo = new Map<number, Entry[]>([[0, [
   entry('3', terms({ ...fields(), name: 'Доставка', kind: 'base_percent', percent: '50' })),
 ]]]);
 export function withDemoExtras(shifts: Shift[]): Shift[] {
-  return shifts.map(s => ({ ...s, salary: s.salary +
-    (demo.get(s.id) ?? []).reduce((sum, x) => sum + estimate(x, s), 0) / 100 }));
+  return shifts.map(s => {
+    const report_extras = (demo.get(s.id) ?? []).map(x => ({
+      name: x.name, kind: x.kind, minutes: x.minutes, amount_kopecks: x.amount_kopecks,
+      rate_kopecks: x.rate_kopecks, quantity_milli: x.quantity_milli,
+      unit: x.unit, percent_bp: x.percent_bp, pay_kopecks: estimate(x, s),
+    }));
+    const added = report_extras.reduce((sum, x) => sum + x.pay_kopecks, 0);
+    return { ...s, report_extras, salary: s.salary + added / 100 };
+  });
 }
 
 function path(s?: Shift, id?: string) {

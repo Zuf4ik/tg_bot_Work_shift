@@ -64,7 +64,22 @@ func miniAppMethodNotAllowed(w http.ResponseWriter, allow string) {
 	http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 }
 
+// Ответ календаря содержит только данные для расчёта без заметок и внутренних идентификаторов.
+type miniAppReportExtra struct {
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Minutes  int64  `json:"minutes"`
+	Amount   int64  `json:"amount_kopecks"`
+	Rate     int64  `json:"rate_kopecks"`
+	Quantity int64  `json:"quantity_milli"`
+	Unit     string `json:"unit"`
+	Percent  int64  `json:"percent_bp"`
+	Pay      int64  `json:"pay_kopecks"`
+}
+
 type miniAppShift struct {
+	ReportExtras []miniAppReportExtra `json:"report_extras"`
+
 	ID           int     `json:"id"`
 	StartTime    string  `json:"start_time"`
 	EndTime      string  `json:"end_time"`
@@ -233,6 +248,20 @@ func (a *miniAppAPI) shiftsCollection(
 			if err != nil {
 				extraProblem(w, err)
 				return
+			}
+			view.ReportExtras = make([]miniAppReportExtra, 0, len(byShift[shift.ID]))
+			for _, charge := range byShift[shift.ID] {
+				terms := charge.ExtraTerms
+				paid, payErr := service.ExtraKopecks(shift, terms)
+				if payErr != nil {
+					extraProblem(w, payErr)
+					return
+				}
+				view.ReportExtras = append(view.ReportExtras, miniAppReportExtra{
+					Name: terms.Name, Kind: terms.Kind, Minutes: terms.Minutes,
+					Amount: terms.Amount, Rate: terms.Rate, Quantity: terms.Quantity,
+					Unit: terms.Unit, Percent: terms.Percent, Pay: paid,
+				})
 			}
 			view.Salary += addedPay
 			result = append(result, view)

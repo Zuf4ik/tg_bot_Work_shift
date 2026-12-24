@@ -1,3 +1,4 @@
+import { ExcelButton } from './payroll/ExcelButton';
 import { usePay } from './payroll/usePay';
 import { PayDetails } from './payroll/Payroll';
 import { useCallback, useState } from 'react';
@@ -192,12 +193,15 @@ function AppContent({
         )}
 
         {page === 'statistics' && (
-          <><StatisticsPage
+          <><>
+          <ExcelButton key={calendar.month} month={calendar.month} summary={data.summary} shifts={data.shifts} loading={data.loading} failed={!!data.error} />
+          <StatisticsPage
             month={calendar.month}
             summary={data.summary}
             loading={data.loading}
             onChangeMonth={handleChangeMonth}
-          /><PayDetails month={calendar.month} summary={data.summary} /></>
+          />
+          </><PayDetails month={calendar.month} summary={data.summary} /></>
         )}
 
         {page === 'settings' && (

@@ -20,3 +20,22 @@
 .wp-grid:has(+ h3),.wp-grid:has(+ button){color:#7aebc4}
 .wp-line{margin:14px 0}
 .wp progress{display:block;width:100%;height:7px;accent-color:#71e4bc;margin-top:8px}
+
+.wp-export { margin: 4px 0 16px; }
+.wp-export button {
+  width: 100%; min-height: 46px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 5px 12px; padding: 11px 15px;
+  border-radius: 12px; border: 1px solid #347464;
+  background: #12362f; color: #85edc9; cursor: pointer; font: inherit;
+}
+.wp-export strong { font-size: 15px; }
+.wp-export span { color: #c1e1dc; font-size: 13px; }
+.wp-export button:disabled { opacity: .65; cursor: default; }
+.wp-export button:focus-visible { outline: 2px solid #7ae9c4; outline-offset: 3px; }
+.wp-export p { font-size: 13px; margin: 6px 0; color: #ffcb98; }
+.wp .wp-example { color: #82e9c6; font-variant-numeric: tabular-nums; }
+.wp-grid:last-child { color: #7aebc4; }
+.wp .wp-groups {display:flex;flex-wrap:wrap;gap:6px}
+.wp .wp-groups button {border-radius:8px;max-width:100%;overflow-wrap:anywhere;min-height:36px;padding:6px 10px;background:#172b3b;border:1px solid #3c5466;color:#c7deef;cursor:pointer}
+.wp .wp-groups button[aria-pressed=true] {color:#81e7c2;border-color:#40816e;background:#12362f}

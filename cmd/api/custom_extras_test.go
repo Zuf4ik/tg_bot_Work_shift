@@ -117,6 +117,25 @@ func TestCustomExtrasHTTP(t *testing.T) {
 	if err := repo.AddExtra(ctx, owner, shiftID, repository.ExtraTrash); err != nil {
 		t.Fatal(err)
 	}
+	var listed []miniAppShift
+	if err := json.Unmarshal([]byte(call(owner, "GET", "shifts?month=2025-11", "", 200)), &listed); err != nil || len(listed) != 1 {
+		t.Fatalf("список смен для Excel: %v, %d", err, len(listed))
+	}
+	if listed[0].Salary != 2975 || len(listed[0].ReportExtras) != 2 {
+		t.Fatalf("нарушена сумма или детализация смены: %+v", listed[0])
+	}
+	var names = make(map[string]int64)
+	for _, item := range listed[0].ReportExtras {
+		names[item.Name] += item.Pay
+	}
+	if names["Работа"] != 50000 || listed[0].ReportExtras[0].Pay+listed[0].ReportExtras[1].Pay != 57500 {
+		t.Fatal("неверная разбивка дополнительных работ")
+	}
+	var otherList []miniAppShift
+	if err := json.Unmarshal([]byte(call(other, "GET", "shifts?month=2025-11", "", 200)), &otherList); err != nil || len(otherList) != 1 || len(otherList[0].ReportExtras) != 0 {
+		t.Fatal("чужая доплата в списке смен")
+	}
+
 	var summary struct {
 		Salary float64 `json:"salary"`
 	}
