@@ -9,7 +9,9 @@ import type { Page } from './components/navigation/BottomNavigation';
 
 import { dayInTimezone, timeInTimezone } from './date';
 
-import { AppHeader } from './components/AppHeader';
+import { Home } from './overview/Home';
+import { Icon } from './overview/Icon';
+import { monthLabel } from './date';
 import { Footer } from './components/Footer';
 import { DemoNotice } from './components/DemoNotice';
 import { ShiftEditor } from './components/ShiftEditor';
@@ -95,12 +97,14 @@ function AppContent({
   );
   const pay = usePay(calendar.month, preview, data.refresh);
 
-  const [page, setPage] = useState<Page>('calendar');
+  const [page, setPage] = useState<Page>('home');
+  const [hidden, setHidden] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
 
   const [deleteTarget, setDeleteTarget] =
     useState<Shift | null>(null);
 
+  const [failedMonth, setFailedMonth] = useState('');
   const [toast, setToast] = useState('');
   const [editorError, setEditorError] = useState('');
 
@@ -172,38 +176,74 @@ function AppContent({
     if (data.saving || editor || deleteTarget) return;
 
     setPage(nextPage);
+    window.scrollTo(0, 0);
   }
 
+  const blocked = data.saving || timezone.saving || !!editor || !!deleteTarget;
+  const waiting = blocked || data.loading || timezone.loading;
+  function addShift() {
+    if (waiting) return;
+    if (!timezone.value || !data.user?.hourly_rate) {
+      handleChangePage('settings');
+      setToast(!timezone.value ? 'Проверь часовой пояс' : 'Сначала укажи часовую ставку');
+      return;
+    }
+    setEditor({day: calendar.selectedDay, shift: null});
+  }
+  function openDay(day: string) {
+    if (blocked) return;
+    calendar.setSelectedDay(day);
+    handleChangePage('calendar');
+  }
+  const titles = {home:'Обзор', calendar:'Календарь', statistics:'Статистика', settings:'Настройки'};
   return (
-    <div className="app-shell">
-      <AppHeader firstName={data.user?.first_name} />
-
-      {preview && <DemoNotice />}
-
+    <div className="app-shell ws">
+      <header className="ws-top">
+        <button className="ws-brand" onClick={() => handleChangePage('home')}>
+          <span>W</span>WorkShift
+        </button>
+        <BottomNavigation page={page} disabled={blocked} onChange={handleChangePage}
+          onAdd={addShift} waiting={waiting} />
+        <button className="ws-avatar" aria-label="Профиль и настройки" onClick={() => handleChangePage('settings')}>
+          {data.user?.first_name?.[0] || 'W'}
+        </button>
+      </header>
       <main>
+        <div className="ws-bar">
+          <h1>{titles[page]}</h1>
+          <div className="ws-period">
+            <button disabled={blocked || calendar.month === '2020-01'} aria-label="Предыдущий месяц"
+              onClick={() => handleChangeMonth(-1)}><Icon name="prev" /></button>
+            <span>{monthLabel(calendar.month).replace(/\s*г\.$/, '')}</span>
+            <button disabled={blocked || calendar.month === '2036-12'} aria-label="Следующий месяц"
+              onClick={() => handleChangeMonth(1)}><Icon name="next" /></button>
+          </div>
+          <button className="ws-create" disabled={waiting} onClick={addShift}>
+            <Icon name="plus" />Добавить смену
+          </button>
+        </div>
+        {preview && <DemoNotice />}
+        {failedMonth === calendar.month && !data.summary && page !== 'settings' &&
+          <button className="add-button" onClick={() => { setFailedMonth(''); data.refresh(); }}>Повторить загрузку</button>}
+        {page === 'home' && (
+          <Home calendar={calendar} data={data} hidden={hidden} onToggle={() => setHidden(x => !x)}
+            openDay={openDay} />
+        )}
         {page === 'calendar' && (
-          <CalendarPage
-            calendar={calendar}
-            data={data}
-            preview={preview}
-            onEdit={setEditor}
-            onChangeMonth={handleChangeMonth}
-            onDelete={setDeleteTarget}
-          />
+          <CalendarPage calendar={calendar} data={data} preview={preview}
+            onEdit={setEditor} onAdd={addShift} onDelete={setDeleteTarget} />
         )}
-
         {page === 'statistics' && (
-          <><>
-          <ExcelButton key={calendar.month} month={calendar.month} summary={data.summary} shifts={data.shifts} loading={data.loading} failed={!!data.error} />
-          <StatisticsPage
-            month={calendar.month}
-            summary={data.summary}
-            loading={data.loading}
-            onChangeMonth={handleChangeMonth}
-          />
-          </><PayDetails month={calendar.month} summary={data.summary} /></>
+          <div className="ws-columns">
+            <div className="ws-stack">
+              <StatisticsPage month={calendar.month} summary={data.summary}
+                loading={data.loading} shifts={data.shifts} />
+              <ExcelButton key={calendar.month} month={calendar.month} summary={data.summary}
+                shifts={data.shifts} loading={data.loading} failed={!!data.error} />
+            </div>
+            {!data.loading && <PayDetails month={calendar.month} summary={data.summary} />}
+          </div>
         )}
-
         {page === 'settings' && (
           <SettingsPage pay={pay}
             user={data.user}
@@ -216,16 +256,6 @@ function AppContent({
       </main>
 
       <Footer timezone={timezone.value} />
-
-      <BottomNavigation
-        page={page}
-        disabled={
-          data.saving ||
-          editor !== null ||
-          deleteTarget !== null
-        }
-        onChange={handleChangePage}
-      />
 
       {editor && (
         <ShiftEditor defaultBreak={pay.value?.Rules.Break ?? 30}
@@ -276,6 +306,7 @@ function AppContent({
         message={editorError || data.error}
         onClose={() => {
           setEditorError('');
+          if (data.error && !data.summary) setFailedMonth(calendar.month);
           data.setError('');
         }}
       />

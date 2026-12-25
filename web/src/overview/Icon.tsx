@@ -1,0 +1,28 @@
+const paths={
+home:'M3 10 12 3 21 10V20Q21 21 20 21H15V14H9V21H4Q3 21 3 20Z',
+calendar:'M5 5H19Q21 5 21 7V19Q21 21 19 21H5Q3 21 3 19V7Q3 5 5 5ZM3 10H21M8 3V7M16 3V7M8 14H9M13 14H14M8 17H9',
+stats:'M3 20V12Q3 11 4 11H6Q7 11 7 12V20ZM10 20V5Q10 4 11 4H13Q14 4 14 5V20ZM17 20V9Q17 8 18 8H20Q21 8 21 9V20Z',
+settings:'M10 3L10.5 2H13.5L14.5 4.4 17 5.5 19.5 5 21.3 8 19.7 10 19.7 14 21.3 16 19.5 19 17 18.5 14.5 19.6 13.5 22H10.5L9.5 19.6 7 18.5 4.5 19 2.7 16 4.3 14 4.3 10 2.7 8 4.5 5 7 5.5 9.5 4.4Z M15.4 12A3.4 3.4 0 1 1 8.6 12 3.4 3.4 0 1 1 15.4 12',
+plus:'M4 12H20M12 4V20',close:'M6 6L18 18M6 18L18 6',prev:'M15 5L8 12 15 19',next:'M9 5L16 12 9 19',
+eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12A3 3 0 1 1 9 12 3 3 0 1 1 15 12',
+off:'M3 3L21 21M9 5Q17 3 22 12L19 16M5 7L2 12Q8 21 16 18',
+sun:'M17 12A5 5 0 1 1 7 12 5 5 0 1 1 17 12M12 1V3M12 21V23M1 12H3M21 12H23M4 4L5.5 5.5M18.5 18.5L20 20M4 20L5.5 18.5M18.5 5.5L20 4',
+moon:'M20.5 14A9 9 0 0 1 10 3 9 9 0 1 0 20.5 14ZM17 3V9M14 6H20',
+clock:'M21 12A9 9 0 1 1 3 12 9 9 0 1 1 21 12M12 6V12L16 14',
+download:'M12 3V15M7 10L12 15 17 10M4 15V20H20V15',
+wallet:'M20 8V5L5 5Q3 5 3 8V18Q3 20 5 20H21V9H5Q3 9 3 7M21 12H15V17H21',
+pin:'M12 22S4 14 4 9A8 8 0 0 1 20 9C20 14 12 22 12 22ZM15 9A3 3 0 1 1 9 9 3 3 0 1 1 15 9',
+coffee:'M3 9H17V14Q17 20 10 20Q3 20 3 14ZM17 9H19Q24 12 19 15H17M6 3V5M10 3V5M14 3V5',award:'M19 9A7 7 0 1 1 5 9 7 7 0 1 1 19 9M8 15L6 22 12 19 18 22 16 15',
+reset:'M4 10A8.5 8.5 0 1 1 5 17M4 4V10H10'} as const;
+
+export type IconName = keyof typeof paths;
+
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round">
+      <path d={paths[name]} />
+    </svg>
+  );
+}

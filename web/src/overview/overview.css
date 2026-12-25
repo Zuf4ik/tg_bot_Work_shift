@@ -1,0 +1,28 @@
+.ws-overview { display:grid; gap:16px; min-width:0; color:#f1f5fa; font-variant-numeric:tabular-nums }
+.ws-earnings, .ws-norm, .ws-wait { background:#141b24; border:1px solid #25303b; padding:22px 24px; border-radius:22px; min-width:0 }
+.ws-earnings { border-color:#265348; background:#103027 url('./hills.svg') right center/cover no-repeat; min-height:218px; padding:23px 28px; display:flex; flex-direction:column; justify-content:center }
+.ws-amount-label { display:flex; align-items:center; font-size:15px; color:#d4ede6 }
+.ws-amount-label button { width:42px; height:40px; border:0; padding:0; display:grid; place-items:center; background:none; color:inherit; border-radius:12px; cursor:pointer }
+.ws-amount-label button:focus-visible { outline:2px solid #73edbf }
+.ws-amount { display:block; font-size:clamp(34px,6vw,50px); font-weight:700; letter-spacing:-.055em; line-height:1.16; margin:0 0 20px; overflow-wrap:anywhere; text-shadow:0 2px 8px #08282085 }
+.ws-forecast { color:#b8d7ce; font-size:14px }
+.ws-forecast strong { display:block; color:#9cf4d5; font-size:20px; margin-top:3px }
+.ws-norm-line { display:flex; align-items:baseline; flex-wrap:wrap; gap:7px; justify-content:space-between }
+.ws-norm-line h2, .ws-norm-line strong { font-size:18px; font-weight:700; letter-spacing:-.035em; margin:0 }
+.ws-norm-line strong span { color:#9baaba; font-size:15px; font-weight:400 }
+.ws-progress { display:flex; height:10px; background:#2c3643; border-radius:10px; overflow:hidden; margin:16px 0 12px }
+.ws-progress i { background:#73edbf; border-radius:10px }
+.ws-progress i + i { background:#455972 }
+.ws-caption, .ws-wait { color:#aab8ca; font-size:14px }
+.ws-caption { margin-top:10px }
+.ws-caption span:first-child { color:#73edbf }
+@media (max-width:600px){
+  .ws-overview { gap:14px }
+  .ws-earnings, .ws-norm { padding:17px 18px; border-radius:20px }
+  .ws-earnings { min-height:192px; background-image:linear-gradient(90deg,#0e332e 0%,#0d312bdd 28%,transparent 80%),url('./hills.svg') }
+  .ws-amount-label { font-size:14px }
+  .ws-amount { font-size:clamp(29px,9vw,42px); margin-bottom:18px }
+  .ws-norm-line h2, .ws-norm-line strong { font-size:17px }
+  .ws-caption, .ws-forecast { font-size:13px }
+  .ws-forecast strong { font-size:18px }
+}

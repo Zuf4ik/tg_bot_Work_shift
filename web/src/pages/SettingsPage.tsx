@@ -25,10 +25,7 @@ export function SettingsPage({
 }: SettingsPageProps) {
   return (
     <section className="settings-page">
-      <div className="section-title">
-        <h2>Настройки</h2>
-      </div>
-
+      <div className="ws-stack">
       <div className="settings-profile">
         <div className="settings-avatar">
           {user?.first_name?.[0] || 'W'}
@@ -70,8 +67,7 @@ export function SettingsPage({
 
       </div>
 
-      <PaySettings state={pay} />
-<Extras preview={preview} />
+
 
       <h3 className="settings-heading">
         Рабочее время
@@ -92,11 +88,6 @@ export function SettingsPage({
       </h3>
 
       <div className="settings-group">
-        <div className="settings-row">
-          <strong>Версия</strong>
-          <span>1.0 · Beta</span>
-        </div>
-
         <div className="settings-row">
           <strong>Разработчик</strong>
 
@@ -120,6 +111,11 @@ export function SettingsPage({
             GitHub
           </a>
         </div>
+      </div>
+      </div>
+      <div className="ws-stack">
+        <PaySettings state={pay} />
+        <Extras preview={preview} />
       </div>
     </section>
   );

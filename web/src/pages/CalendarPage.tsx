@@ -6,7 +6,7 @@ import type { Editor } from '../components/ShiftEditor';
 
 import { dayInTimezone } from '../date';
 
-import { MonthOverview } from '../components/MonthOverview';
+
 import { ShiftCalendar } from '../components/ShiftCalendar';
 import { ShiftList } from '../components/ShiftList';
 
@@ -18,7 +18,7 @@ interface CalendarPageProps {
   data: ReturnType<typeof useShifts>;
   preview: boolean;
   onEdit: (editor: Editor) => void;
-  onChangeMonth: (delta: number) => void;
+  onAdd: () => void;
   onDelete: (shift: Shift) => void;
 }
 
@@ -27,7 +27,7 @@ export function CalendarPage({
   data,
   preview,
   onEdit,
-  onChangeMonth,
+  onAdd,
   onDelete,
 }: CalendarPageProps) {
   const selectedShifts = useMemo(
@@ -48,19 +48,6 @@ export function CalendarPage({
     [data.shifts, calendar.selectedDay],
   );
 
-  const daysWithShifts = useMemo(
-    () =>
-      new Set(
-        data.shifts.map((shift) =>
-          dayInTimezone(
-            shift.start_time,
-            shift.timezone,
-          ),
-        ),
-      ),
-    [data.shifts],
-  );
-
   function openEditor(shift: Shift | null) {
     if (data.saving || data.loading) return;
 
@@ -71,25 +58,20 @@ export function CalendarPage({
   }
 
   return (
-    <>
-      <MonthOverview
-        month={calendar.month}
-        summary={data.summary}
-      />
-
+    <div className="ws-columns">
       <ShiftCalendar
         month={calendar.month}
         selectedDay={calendar.selectedDay}
         today={calendar.today}
-        daysWithShifts={daysWithShifts}
+        shifts={data.shifts}
         onSelectDay={(day) => {
           if (!data.saving) {
             calendar.setSelectedDay(day);
           }
         }}
-        onChangeMonth={onChangeMonth}
       />
 
+      <div className="ws-day">
       <ShiftList
         selectedDay={calendar.selectedDay}
         shifts={selectedShifts}
@@ -104,7 +86,7 @@ export function CalendarPage({
           data.user !== null &&
           data.user.hourly_rate <= 0
         }
-        onAdd={() => openEditor(null)}
+        onAdd={onAdd}
         onEdit={openEditor}
         onDelete={(shift) => {
           if (!data.saving && !data.loading) {
@@ -115,6 +97,7 @@ export function CalendarPage({
       {selectedShifts.map(shift => (
         <Extras key={shift.id} shift={shift} preview={preview} refresh={data.refresh} />
       ))}
-    </>
+      </div>
+    </div>
   );
 }

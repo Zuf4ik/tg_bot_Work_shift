@@ -1,45 +1,41 @@
-import { monthCells, monthLabel } from '../date';
+import type { Shift } from '../api';
+import { dayInTimezone, monthCells } from '../date';
 
-interface ShiftCalendarProps {
+interface Props {
   month: string;
   selectedDay: string;
   today: string;
-  daysWithShifts: ReadonlySet<string>;
+  shifts: Shift[];
   onSelectDay: (day: string) => void;
-  onChangeMonth: (delta: number) => void;
 }
 
-export function ShiftCalendar({
-  month, selectedDay, today, daysWithShifts, onSelectDay, onChangeMonth,
-}: ShiftCalendarProps) {
+export function ShiftCalendar({month, selectedDay, today, shifts, onSelectDay}: Props) {
+  const done = new Set<string>();
+  const planned = new Set<string>();
+  const now = Date.now();
+  for (const shift of shifts) {
+    const days = Date.parse(shift.end_time) <= now ? done : planned;
+    days.add(dayInTimezone(shift.start_time, shift.timezone));
+  }
   return (
     <section className="calendar-panel" aria-label="Календарь смен">
-      <div className="section-title">
-        <h2>Календарь смен</h2>
-        <div className="month-controls">
-          <button type="button" onClick={() => onChangeMonth(-1)} aria-label="Предыдущий месяц">‹</button>
-          <button type="button" onClick={() => onChangeMonth(1)} aria-label="Следующий месяц">›</button>
-        </div>
-      </div>
-      <div className="calendar-month">{monthLabel(month)}</div>
+      <h2>Календарь смен</h2>
       <div className="calendar-grid">
-        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => (
-          <span className="weekday" key={day}>{day}</span>
-        ))}
+        {['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d => <span className="weekday" key={d}>{d}</span>)}
         {monthCells(month).map((day, i) => day ? (
-          <button
-            type="button"
-            key={day}
-            className={`date-cell${day === selectedDay ? ' selected' : ''}${day === today ? ' today' : ''}`}
-            aria-label={`Выбрать ${day}${daysWithShifts.has(day) ? ', есть смены' : ''}`}
-            aria-pressed={day === selectedDay}
-            onClick={() => onSelectDay(day)}
-          >
-            <span>{Number(day.slice(-2))}</span>
-            {daysWithShifts.has(day) && <i className="date-dot" aria-hidden="true" />}
+          <button type="button" key={day}
+            className={['date-cell', day === selectedDay && 'selected', day === today && 'today'].filter(Boolean).join(' ')}
+            aria-label={day + (done.has(day) ? ', отработано' : '') + (planned.has(day) ? ', в плане' : '')}
+            aria-current={day === today ? 'date' : undefined}
+            aria-pressed={day === selectedDay} onClick={() => onSelectDay(day)}>
+            {Number(day.slice(-2))}
+            <span className="ws-dots" aria-hidden="true">
+              {done.has(day) && <i />}{planned.has(day) && <i className="ws-future" />}
+            </span>
           </button>
-        ) : <span className="date-empty" key={`empty-${i}`} />)}
+        ) : <span key={i} />)}
       </div>
+      <div className="ws-key"><i />Отработано<i className="ws-future" />В плане</div>
     </section>
   );
 }

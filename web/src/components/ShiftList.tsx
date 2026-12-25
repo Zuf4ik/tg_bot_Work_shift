@@ -71,7 +71,7 @@ export function ShiftList({
 
       {showRateHint && (
         <p className="hint">
-          Сначала укажи часовую ставку через Telegram-бота.
+          Сначала укажи часовую ставку в настройках.
         </p>
       )}
     </section>

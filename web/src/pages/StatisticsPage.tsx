@@ -1,117 +1,45 @@
-import type { Summary } from '../api';
-import { hours, money, monthLabel } from '../date';
-import { MonthOverview } from '../components/MonthOverview';
+import { useState } from 'react';
+import type { Shift, Summary } from '../api';
+import { dayInTimezone, money, monthCells } from '../date';
+import { asDuration, readOverview } from '../overview/summary';
 
-interface StatisticsPageProps {
+interface Props {
   month: string;
   summary: Summary | null;
   loading: boolean;
-  onChangeMonth: (delta: number) => void;
+  shifts: Shift[];
 }
 
-export function StatisticsPage({
-  month,
-  summary,
-  loading,
-  onChangeMonth,
-}: StatisticsPageProps) {
-  const totalIncome =
-    (summary?.salary ?? 0) +
-    (summary?.planned_salary ?? 0);
-
-  const totalHours =
-    (summary?.worked_hours ?? 0) +
-    (summary?.planned_hours ?? 0);
-
-  return (
-    <section className="statistics-page">
-      <div className="section-title">
-        <h2>Статистика</h2>
-
-        <div className="month-controls">
-          <button
-            aria-label="Предыдущий месяц"
-            onClick={() => onChangeMonth(-1)}
-          >
-            ‹
-          </button>
-
-          <button
-            aria-label="Следующий месяц"
-            onClick={() => onChangeMonth(1)}
-          >
-            ›
-          </button>
-        </div>
-      </div>
-
-      <p className="calendar-month">
-        {monthLabel(month)}
-      </p>
-
-      <MonthOverview month={month} summary={summary} />
-
-      {loading ? (
-        <div className="empty-state">
-          Загружаем статистику…
-        </div>
-      ) : summary ? (
-        <div className="statistics-details">
-          <h3>Доходы</h3>
-
-          <div className="statistics-row">
-            <span>Заработано</span>
-            <strong>{money(summary.salary)}</strong>
-          </div>
-
-          <div className="statistics-row">
-            <span>Ожидается</span>
-            <strong>{money(summary.planned_salary)}</strong>
-          </div>
-
-          <div className="statistics-row">
-            <span>Текущая премия</span>
-            <strong>{money(summary.bonus)}</strong>
-          </div>
-
-          <div className="statistics-row statistics-total">
-            <span>Итого с текущей премией</span>
-            <strong>
-              {money(totalIncome + summary.bonus)}
-            </strong>
-          </div>
-
-          <h3>Рабочее время</h3>
-
-          <div className="statistics-row">
-            <span>Отработано</span>
-            <strong>{hours(summary.worked_hours)}</strong>
-          </div>
-
-          <div className="statistics-row">
-            <span>Запланировано</span>
-            <strong>{hours(summary.planned_hours)}</strong>
-          </div>
-
-          <div className="statistics-row">
-            <span>Всего часов</span>
-            <strong>{hours(totalHours)}</strong>
-          </div>
-
-          <div className="statistics-row">
-            <span>Норма месяца</span>
-            <strong>
-              {summary.norm_hours === null
-                ? 'Не установлена'
-                : hours(summary.norm_hours)}
-            </strong>
-          </div>
-        </div>
-      ) : (
-        <div className="empty-state">
-          Статистика недоступна
-        </div>
-      )}
-    </section>
-  );
+export function StatisticsPage({month, summary, loading, shifts}: Props) {
+  const [plan, setPlan] = useState(false);
+  const view = readOverview(month, summary);
+  if (loading || !summary || !view) return <div className="ws-wait">{loading ? 'Загрузка…' : 'Нет данных'}</div>;
+  const days = monthCells(month).filter(Boolean).length;
+  const blocks = Array<number>(Math.ceil(days / 7)).fill(0);
+  const now = Date.now();
+  for (const s of shifts) {
+    if (!plan && Date.parse(s.end_time) > now) continue;
+    const day = dayInTimezone(s.start_time, s.timezone);
+    if (day.slice(0, 7) !== month) continue;
+    const i = Math.floor((Number(day.slice(-2)) - 1) / 7);
+    blocks[i] += Math.round(s.salary * 100);
+  }
+  const max = Math.max(1, ...blocks);
+  return <section className="ws-box ws-stat">
+    <div className="ws-switch">
+      <button aria-pressed={!plan} onClick={() => setPlan(false)}>Факт</button>
+      <button aria-pressed={plan} onClick={() => setPlan(true)}>С планом</button>
+    </div>
+    <p>{plan ? 'Прогноз начислений' : 'Начислено за месяц'}</p>
+    <strong className="ws-amount">{money(plan ? view.planned : view.actual)}</strong>
+    <p>{asDuration(plan ? view.plannedMinutes : view.worked)} · {view.progress ? 'Норма ' + asDuration(view.progress.norm) : 'Без нормы'}</p>
+    {!('payroll' in summary && summary.payroll) && <p>Включена текущая премия {money(summary.bonus)}</p>}
+    <h2>Оплата смен по датам</h2>
+    <p>По дню начала смены, без месячных начислений</p>
+    {blocks.map((v, i) => <div className="ws-band" key={i}>
+      <span>{i*7+1}–{Math.min(days, (i+1)*7)}</span>
+      <div><i style={{width: v / max * 100 + '%'}} /></div>
+      <strong>{money(v / 100)}</strong>
+    </div>)}
+  </section>;
 }
