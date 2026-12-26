@@ -1,6 +1,6 @@
 import { demoSnapshot, demoReport, priced } from '../payroll/rules';
 import { withDemoExtras } from '../extras/client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { moveMonth } from '../date';
 import { client } from '../api';
 
@@ -318,7 +318,18 @@ export function useShifts(
     }
   }
 
+  const historySummary = useCallback(async (key: string, signal: AbortSignal): Promise<Summary> => {
+    if (!preview) return client.summary(key, signal);
+    const sample = demoMonths.current.get(key) ?? demoData(key);
+    const rows = withDemoExtras(sample.map(priced));
+    const totals = demoSummary(key, rows);
+    const payroll = demoReport(key, rows);
+    const result = {...totals, payroll};
+    return result;
+  }, [preview]);
+
   return {
+    historySummary,
     user,
     shifts: loadedMonth === month ? shifts : [],
     summary: loadedMonth === month ? summary : null,

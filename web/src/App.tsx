@@ -1,6 +1,4 @@
-import { ExcelButton } from './payroll/ExcelButton';
 import { usePay } from './payroll/usePay';
-import { PayDetails } from './payroll/Payroll';
 import { useCallback, useState } from 'react';
 
 import type { Shift, ShiftDraft } from './api';
@@ -234,15 +232,7 @@ function AppContent({
             onEdit={setEditor} onAdd={addShift} onDelete={setDeleteTarget} />
         )}
         {page === 'statistics' && (
-          <div className="ws-columns">
-            <div className="ws-stack">
-              <StatisticsPage month={calendar.month} summary={data.summary}
-                loading={data.loading} shifts={data.shifts} />
-              <ExcelButton key={calendar.month} month={calendar.month} summary={data.summary}
-                shifts={data.shifts} loading={data.loading} failed={!!data.error} />
-            </div>
-            {!data.loading && <PayDetails month={calendar.month} summary={data.summary} />}
-          </div>
+          <StatisticsPage month={calendar.month} data={data} />
         )}
         {page === 'settings' && (
           <SettingsPage pay={pay}

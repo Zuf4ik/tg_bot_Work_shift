@@ -80,11 +80,7 @@ function lineHeight(...values:[string,number][]) {
   return Math.min(240,Math.max(25,...values.map(([s,w])=>10+15*Math.ceil(s.length/(w*0.82)))));
 }
 
-export function reportRows(month:string, summary:Summary, shifts:Shift[]):Sheet[] {
-  const s = summary as Summary & { payroll?: Report };
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || (s.month && s.month!==month)) throw Error('Данные другого месяца');
-  const period = new Intl.DateTimeFormat('ru-RU',{year:'numeric', month:'long', timeZone:'UTC'})
-    .format(new Date(month+'-01T00:00:00Z')).replace(/\s*г\.$/,'');
+export function incomeData(s:Summary & { payroll?: Report }, shifts:Shift[]) {
   const r = s.payroll;
   const stamp=clock();
   const ordered: Item[] = [...shifts].sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time));
@@ -122,19 +118,28 @@ export function reportRows(month:string, summary:Summary, shifts:Shift[]):Sheet[
   const act=items.slice(0,done);
   const base=total(act.map(i=>i.base)), extras=total(act.map(i=>i.extras));
   const split=reconciled && items.every(i=>i.bands>=0);
-  const overview=sheet('Сводка','Начисления за '+period,period,[32,21,21,3,11,11,11,11,11,11,11]);
-  const chartCol = aPay>0 ? 1 : 2;
   const parts: [string,number,number][] = [];
   if(r) {
     for(const [key,label] of columns.slice(0,6)) parts.push([label,r.Actual[key],r.Forecast[key]]);
   } else {
     if(split) {
       parts.push(['Основная оплата',base,allBase],
-        [detailed?'Надбавки':'Надбавки и доплаты',sumPay-base-extras,allPay-allBase-allExtras]);
+        [detailed?'Надбавки':'Надбавки и доплаты',sumPay-base-(detailed?extras:0),allPay-allBase-(detailed?allExtras:0)]);
       if(detailed) parts.push(['Доп. работы',extras,allExtras]);
     } else parts.push(['Смены с доплатами',cents(s.salary),cents(s.salary+s.planned_salary)]);
     parts.push(['Текущая премия',cents(s.bonus),cents(s.bonus)]);
   }
+  return {r,ordered,items,detailed,aHours,fHours,aPay,fPay,norm,allPay,allBase,allHours,done,reconciled,parts};
+}
+
+export function reportRows(month:string, summary:Summary, shifts:Shift[]):Sheet[] {
+  const s = summary as Summary & { payroll?: Report };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || (s.month && s.month!==month)) throw Error('Данные другого месяца');
+  const period = new Intl.DateTimeFormat('ru-RU',{year:'numeric', month:'long', timeZone:'UTC'})
+    .format(new Date(month+'-01T00:00:00Z')).replace(/\s*г\.$/,'');
+  const {r,ordered,items,detailed,aHours,fHours,aPay,fPay,norm,allPay,allBase,allHours,done,reconciled,parts} = incomeData(s,shifts);
+  const overview=sheet('Сводка','Начисления за '+period,period,[32,21,21,3,11,11,11,11,11,11,11]);
+  const chartCol = aPay>0 ? 1 : 2;
   const top=(label:string,left:Cell,right:Cell,style:'plain'|'total'|'head'|'net'='plain')=>{
     overview.rows.push({cells:[label,left,right],style,height:style==='plain'?24:29});
   };

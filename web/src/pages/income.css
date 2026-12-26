@@ -1,0 +1,37 @@
+.fin .ws-columns{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fin-ring{width:148px;aspect-ratio:1;margin:16px auto 22px;display:grid;place-items:center;border-radius:50%}
+.fin-ring span{display:grid;place-items:center;background:var(--panel);border-radius:50%;width:74%;height:74%;font-weight:700}
+.fin-line,.fin-head{display:flex;align-items:center;gap:10px;font-size:14px}
+.fin-line{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+.fin-line i{width:9px;height:9px;flex:none;border-radius:50%}
+.fin-line b{margin-left:auto;text-align:right}
+.fin-net,.fin-selection,.fin-history p b{color:var(--mint)}
+.fin-head{justify-content:space-between;flex-wrap:wrap}
+.fin-head .ws-switch,.fin-head h2{margin:0}
+.fin-head button{white-space:nowrap;padding:9px 14px}
+.fin-bars{display:flex;gap:4px;margin:22px 0 12px}
+.fin-bars button{min-width:0;flex:1;background:none;color:var(--muted);padding:0;border:none;font-size:13px;border-radius:6px}
+.fin-bars small{display:block;font-size:11px;opacity:.85}
+.fin-bars span{display:flex;height:150px;align-items:end;justify-content:center;margin:0 auto 9px;width:78%;max-width:52px;background:#1f2936;border-radius:9px}
+.fin-bars i{display:block;width:100%;border-radius:8px;background:#897ac7;min-height:2px}
+.fin-bars button[aria-pressed=true],.fin-bars button:hover{color:var(--mint)}
+.fin-bars button[aria-pressed=true] i,.fin-bars button:hover i{background:var(--mint)}
+.fin-selection{text-align:center;text-transform:capitalize;font-weight:700}
+.fin summary{cursor:pointer;font-weight:700}
+.fin details .wp{border:0;padding:16px 0 0}
+@media(max-width:800px){
+ .fin .ws-columns{grid-template-columns:minmax(0,1fr)}
+ .fin-bars{gap:2px}
+ .fin-bars button{font-size:11px}
+ .fin-line{font-size:13px}
+ .fin-ring{width:130px}
+}
+.fin-metrics>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.fin-metrics .fin-line{background:#0e151d;color:var(--muted);border:0;border-radius:13px;padding:14px;display:block;font-size:13px}
+.fin-metrics b{display:block;color:#f1f5fa;text-align:left;font-size:20px;margin-top:6px}
+@media(max-width:500px){
+ .fin-metrics>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .fin-metrics .fin-line{padding:10px;font-size:12px}
+ .fin-metrics b{font-size:16px}
+ .fin-metrics .fin-line:last-child{grid-column:1/-1}
+}
