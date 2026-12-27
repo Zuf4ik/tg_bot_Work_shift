@@ -154,6 +154,10 @@ func (s *ShiftService) CreateShift(
 	ctx context.Context,
 	shift model.Shift,
 ) (int, error) {
+	return s.CreateShiftWithExtras(ctx, shift, nil)
+}
+
+func (s *ShiftService) CreateShiftWithExtras(ctx context.Context, shift model.Shift, extraIDs []int64) (int, error) {
 	if shift.TelegramID <= 0 {
 		return 0, errors.New("некорректный Telegram ID")
 	}
@@ -166,7 +170,7 @@ func (s *ShiftService) CreateShift(
 		return 0, err
 	}
 
-	return s.repo.CreateShift(ctx, shift)
+	return s.repo.CreateShiftWithExtras(ctx, shift, extraIDs)
 }
 
 func (s *ShiftService) GetShiftsByPeriod(

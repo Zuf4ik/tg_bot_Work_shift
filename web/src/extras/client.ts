@@ -55,3 +55,12 @@ export async function change(preview: boolean, s: Shift | undefined, action: Act
     demo.set(key, [...rows, entry(String(next++), action.terms)]);
   }
 }
+
+export function attachDemoExtras(shiftID:number, ids:string[]) {
+  const rows=ids.map(id=>{
+    const item=demo.get(0)?.find(x=>x.id===id && x.active);
+    if(!item) throw Error('Работа отключена. Выбери другой шаблон.');
+    return entry(String(next++),item,id);
+  });
+  demo.set(shiftID,rows);
+}

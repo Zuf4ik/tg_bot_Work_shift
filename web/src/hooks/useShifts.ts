@@ -1,5 +1,5 @@
 import { demoSnapshot, demoReport, priced } from '../payroll/rules';
-import { withDemoExtras } from '../extras/client';
+import { attachDemoExtras, withDemoExtras } from '../extras/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { moveMonth } from '../date';
 import { client } from '../api';
@@ -194,6 +194,7 @@ export function useShifts(
           demoMonths.current.get(targetMonth) ??
           demoData(targetMonth);
 
+        if (!editor.shift) attachDemoExtras(nextShift.id, draft.extra_ids ?? []);
         demoMonths.current.set(
           targetMonth,
           [...target, nextShift],

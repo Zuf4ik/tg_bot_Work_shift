@@ -98,7 +98,11 @@ export async function request<T>(
       const message = (await res.text()).trim();
 
       throw new Error(
-        getErrorMessage(res.status, message),
+        res.status===409 && message==='template conflict'
+          ? 'Список изменился или работа отключена. Обнови шаблоны и проверь выбранные работы.'
+          : res.status===409 && message==='extra unavailable'
+            ? 'Работа отключена. Смена не сохранена. Проверь шаблон.'
+            : getErrorMessage(res.status, message),
       );
     }
 

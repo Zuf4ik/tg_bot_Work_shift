@@ -20,18 +20,35 @@ export function checked(rows:Preset[]) {
   return rows;
 }
 
-let demo:Preset[]=[];
-function storageKey(owner:number) {
-  if (!Number.isSafeInteger(owner) || owner<=0) throw Error('Не удалось определить пользователя.');
-  return 'workshift.templates.v1.'+owner;
+export const tones = {mint:'Мята',violet:'Сирень',blue:'Голубой',gold:'Золото',rose:'Розовый'};
+export const icons = {sun:'День',moon:'Ночь',clock:'Часы',coffee:'Кофе',award:'Звезда'};
+export type Template = Preset & {color:keyof typeof tones;icon:keyof typeof icons;extras:string[]};
+export type Snapshot = {revision:number;items:Template[]};
+export function preset(p:Preset):Template {
+  return {name:p.name.trim(),start:p.start,end:p.end,minutes:p.minutes,color:'mint',icon:'clock',extras:[]};
 }
-export function readTemplates(owner:number):Preset[] {
-  return owner===0 ? demo : checked(JSON.parse(localStorage.getItem(storageKey(owner)) ?? '[]'));
+export function legacy(owner:number):Template[] {
+  if(!owner)return [];
+  const raw=localStorage.getItem('workshift.templates.v1.'+owner);
+  return checked(JSON.parse(raw??'[]')).map(preset);
 }
-export function writeTemplates(owner:number, before:Preset[], after:Preset[]) {
-  checked(after);
-  if (JSON.stringify(readTemplates(owner))!==JSON.stringify(before))
-    throw Error('Шаблоны изменились. Открой окно заново.');
-  if (owner===0) demo=after;
-  else localStorage.setItem(storageKey(owner),JSON.stringify(after));
+export function candidates(rows:Template[],local:Template[]) {
+  const names=new Set(rows.map(x=>key(x.name)));
+  return local.filter(x=>!names.has(key(x.name)));
+}
+export function verify(rows:Template[]) {
+  checked(rows);
+  if(rows.length>100)throw Error('Можно сохранить до 100 шаблонов.');
+  for(const p of rows){
+    if(p.extras.length>12||new Set(p.extras).size!==p.extras.length)throw Error('Выбери до 12 разных работ.');
+  }
+}
+let demo:Snapshot={revision:0,items:[]};
+export function demoTemplates(change?:Snapshot):Snapshot {
+  if(change){
+    if(change.revision!==demo.revision)throw Error('Обнови шаблоны.');
+    verify(change.items);
+    demo={revision:demo.revision+1,items:change.items};
+  }
+  return demo;
 }

@@ -1,3 +1,4 @@
+import { TemplateSettings } from '../components/ShiftTemplates';
 import { PaySettings } from '../payroll/Payroll';
 import type { PayState } from '../payroll/usePay';
 import { Extras } from '../extras/Extras';
@@ -114,6 +115,7 @@ export function SettingsPage({
       </div>
       </div>
       <div className="ws-stack">
+        {user && <TemplateSettings key={user.id} owner={preview?0:user.id} />}
         <PaySettings state={pay} />
         <Extras preview={preview} />
       </div>

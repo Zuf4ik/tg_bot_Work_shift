@@ -134,9 +134,10 @@ func (a *miniAppAPI) me(w http.ResponseWriter, r *http.Request) {
 }
 
 type miniAppShiftRequest struct {
-	StartTime    string `json:"start_time"`
-	EndTime      string `json:"end_time"`
-	BreakMinutes int    `json:"break_minutes"`
+	ExtraIDs     []string `json:"extra_ids,omitempty"`
+	StartTime    string   `json:"start_time"`
+	EndTime      string   `json:"end_time"`
+	BreakMinutes int      `json:"break_minutes"`
 }
 
 func decodeMiniAppShiftInTimezone(
@@ -155,6 +156,10 @@ func decodeMiniAppShiftInTimezone(
 	var extra json.RawMessage
 	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
 		http.Error(w, "only one JSON object allowed", http.StatusBadRequest)
+		return req, time.Time{}, time.Time{}, false
+	}
+	if r.Method != "POST" && len(req.ExtraIDs) > 0 {
+		http.Error(w, "extras only on create", 400)
 		return req, time.Time{}, time.Time{}, false
 	}
 	if req.BreakMinutes < 0 || req.BreakMinutes > 360 {
@@ -244,26 +249,10 @@ func (a *miniAppAPI) shiftsCollection(
 				return
 			}
 
-			addedPay, err := service.ExtraTotal(shift, byShift[shift.ID])
-			if err != nil {
+			if err := addTemplateCharges(&view, shift, byShift[shift.ID]); err != nil {
 				extraProblem(w, err)
 				return
 			}
-			view.ReportExtras = make([]miniAppReportExtra, 0, len(byShift[shift.ID]))
-			for _, charge := range byShift[shift.ID] {
-				terms := charge.ExtraTerms
-				paid, payErr := service.ExtraKopecks(shift, terms)
-				if payErr != nil {
-					extraProblem(w, payErr)
-					return
-				}
-				view.ReportExtras = append(view.ReportExtras, miniAppReportExtra{
-					Name: terms.Name, Kind: terms.Kind, Minutes: terms.Minutes,
-					Amount: terms.Amount, Rate: terms.Rate, Quantity: terms.Quantity,
-					Unit: terms.Unit, Percent: terms.Percent, Pay: paid,
-				})
-			}
-			view.Salary += addedPay
 			result = append(result, view)
 		}
 
@@ -316,10 +305,16 @@ func (a *miniAppAPI) shiftsCollection(
 			Timezone:   tz,
 		}
 
-		id, err := a.shifts.CreateShift(
-			r.Context(),
-			shift,
-		)
+		ids, valid := templateIDs(req.ExtraIDs)
+		if !valid {
+			http.Error(w, "invalid extras", 400)
+			return
+		}
+		id, err := a.shifts.CreateShiftWithExtras(r.Context(), shift, ids)
+		if errors.Is(err, repository.ErrTemplateConflict) {
+			http.Error(w, "extra unavailable", 409)
+			return
+		}
 		if err != nil {
 			miniAppShiftError(w, err)
 			return
@@ -336,6 +331,15 @@ func (a *miniAppAPI) shiftsCollection(
 			return
 		}
 
+		if len(ids) > 0 {
+			if entries, e := a.extras.ExtraEntries(r.Context(), userID, id); e == nil {
+				if calcErr := addTemplateCharges(&view, shift, entries); calcErr != nil {
+					log.Printf("shift extras: %T", calcErr)
+				}
+			} else {
+				log.Printf("shift extras: %T", e)
+			}
+		}
 		miniAppJSON(w, http.StatusCreated, view)
 
 	default:
@@ -585,6 +589,7 @@ func registerMiniAppRoutes(
 	}
 
 	mux.Handle("/api/miniapp/settings/payroll", protect(a.paySettings))
+	mux.Handle("/api/miniapp/shift-templates", protect(a.shiftTemplates))
 	mux.Handle("/api/miniapp/extra-templates", protect(a.customExtras))
 	mux.Handle("/api/miniapp/shift-extras", protect(a.customExtras))
 	mux.Handle(
@@ -617,5 +622,27 @@ func registerMiniAppRoutes(
 		protect(a.timezoneSettings),
 	)
 
+	return nil
+}
+
+func addTemplateCharges(view *miniAppShift, shift model.Shift, entries []model.ExtraEntry) error {
+	addedPay, err := service.ExtraTotal(shift, entries)
+	if err != nil {
+		return err
+	}
+	view.ReportExtras = make([]miniAppReportExtra, 0, len(entries))
+	for _, charge := range entries {
+		terms := charge.ExtraTerms
+		paid, payErr := service.ExtraKopecks(shift, terms)
+		if payErr != nil {
+			return payErr
+		}
+		view.ReportExtras = append(view.ReportExtras, miniAppReportExtra{
+			Name: terms.Name, Kind: terms.Kind, Minutes: terms.Minutes,
+			Amount: terms.Amount, Rate: terms.Rate, Quantity: terms.Quantity,
+			Unit: terms.Unit, Percent: terms.Percent, Pay: paid,
+		})
+	}
+	view.Salary += addedPay
 	return nil
 }

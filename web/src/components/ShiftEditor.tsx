@@ -61,6 +61,7 @@ export function ShiftEditor({
 }: ShiftEditorProps) {
   const initial = shiftToForm(editor.shift, editor.day);
 
+  const [extraIDs,setExtraIDs]=useState<string[]>([]);
   const [day, setDay] = useState(initial.day);
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
@@ -127,6 +128,7 @@ export function ShiftEditor({
     }
 
     onSave({
+      ...(!editor.shift && extraIDs.length ? {extra_ids:extraIDs} : {}),
       start_time: startOfDay(day, start),
       end_time: startOfDay(endDay, end),
       break_minutes: minutes,
@@ -165,8 +167,10 @@ export function ShiftEditor({
 
         {templateOwner !== undefined && (
           <ShiftTemplates key={templateOwner} owner={templateOwner} busy={busy}
+            existing={!!editor.shift} selected={extraIDs} clear={()=>setExtraIDs([])}
             start={start} end={end} pause={breakMinutes}
             apply={item => {
+              setExtraIDs(editor.shift ? [] : item.extras);
               setStart(item.start);
               setEnd(item.end);
               setBreakMinutes(String(item.minutes));

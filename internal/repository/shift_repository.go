@@ -25,6 +25,10 @@ func (r *ShiftRepository) CreateShift(
 	ctx context.Context,
 	shift model.Shift,
 ) (int, error) {
+	return r.CreateShiftWithExtras(ctx, shift, nil)
+}
+
+func (r *ShiftRepository) CreateShiftWithExtras(ctx context.Context, shift model.Shift, extraIDs []int64) (int, error) {
 	if shift.Timezone == "" {
 		shift.Timezone = timezone.Default
 	}
@@ -48,7 +52,12 @@ func (r *ShiftRepository) CreateShift(
 		RETURNING id
 	`
 
-	err := r.db.QueryRow(
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	err = tx.QueryRow(
 		ctx,
 		query,
 		shift.TelegramID,
@@ -63,6 +72,20 @@ func (r *ShiftRepository) CreateShift(
 		return 0, err
 	}
 
+	for _, extraID := range extraIDs {
+		tag, e := tx.Exec(ctx, `INSERT INTO public.shift_extras(telegram_id,shift_id,extra_definition_id)
+  SELECT telegram_id,$1,id FROM public.user_extra_types
+  WHERE id=$2 AND telegram_id=$3 AND is_active`, id, extraID, shift.TelegramID)
+		if e != nil {
+			return 0, e
+		}
+		if tag.RowsAffected() != 1 {
+			return 0, ErrTemplateConflict
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return 0, err
+	}
 	return id, nil
 }
 

@@ -12,3 +12,20 @@
 .tpl label{margin:12px 0 6px}
 .tpl input{width:100%}
 .tpl [role=status]{color:#86eac6;margin:6px 0}
+
+.tpl [data-tone]{--tone:#73edbf}
+.tpl [data-tone=violet]{--tone:#b7a3ff}
+.tpl [data-tone=blue]{--tone:#95caff}
+.tpl [data-tone=rose]{--tone:#ffa9c8}
+.tpl [data-tone=gold]{--tone:#ffd182}
+.tpl strong{display:flex;align-items:center;gap:7px;color:var(--tone);margin-bottom:5px}
+.tpl strong svg{flex:none}
+.tpl .tpl-edit{min-width:0;margin:10px 0;padding:13px;border:1px solid var(--tone);border-radius:16px;background:#101721}
+.tpl-edit label{display:grid;min-width:0;gap:5px;color:#bdcada}
+.tpl-edit :is(input,select){max-width:100%;min-width:0;padding:10px;border-radius:10px;border:1px solid #334455;background:#10151d;color:white;font:inherit}
+.tpl-edit .form-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tpl-edit b{display:block;margin-top:14px}
+.tpl-edit .tpl-job{display:flex;align-items:center;flex-direction:row;gap:10px}
+.tpl-job input{width:18px;height:18px;accent-color:#73edbf}
+.tpl button.tpl-refresh{display:block;background:none;border:none;margin-top:6px;color:#a8bcd1}
+.tpl [role=alert] button{display:block;margin-top:8px}

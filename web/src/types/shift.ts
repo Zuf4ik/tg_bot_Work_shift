@@ -10,6 +10,7 @@ export interface Shift {
 }
 
 export interface ShiftDraft {
+  extra_ids?: string[];
   start_time: string;
   end_time: string;
   break_minutes: number;
