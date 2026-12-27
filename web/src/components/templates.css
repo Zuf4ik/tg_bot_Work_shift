@@ -1,0 +1,14 @@
+.tpl{margin-bottom:14px;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.tpl-list,.tpl-line{display:flex;align-items:center;gap:8px}
+.tpl-list{overflow-x:auto;padding:3px 2px 9px}
+.tpl button,.tpl summary{color:#86eac6;cursor:pointer}
+.tpl button{font:inherit;background:#183331;border:1px solid #28504a;border-radius:12px;padding:10px 12px;min-height:42px}
+.tpl-list button{flex:none;max-width:230px;text-align:left}
+.tpl-list span{display:block;color:#bbcbd6;font-size:12px;margin-top:3px}
+.tpl summary{padding:10px 0;font-weight:600}
+.tpl-line{flex-wrap:wrap;margin:8px 0}
+.tpl-line span{flex:1;min-width:65px}
+.tpl-line button+button{background:transparent;color:#ffafac;border-color:transparent}
+.tpl label{margin:12px 0 6px}
+.tpl input{width:100%}
+.tpl [role=status]{color:#86eac6;margin:6px 0}

@@ -248,7 +248,9 @@ function AppContent({
       <Footer timezone={timezone.value} />
 
       {editor && (
-        <ShiftEditor defaultBreak={pay.value?.Rules.Break ?? 30}
+        <ShiftEditor
+          templateOwner={preview ? 0 : data.user?.id}
+          defaultBreak={pay.value?.Rules.Break ?? 30}
           timezone={
             editor.shift?.timezone ??
             timezone.value ??

@@ -1,3 +1,4 @@
+import { ShiftTemplates } from './ShiftTemplates';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
@@ -14,6 +15,7 @@ export type Editor = {
 };
 
 interface ShiftEditorProps {
+  templateOwner?: number;
   defaultBreak?: number;
   editor: Editor;
   busy: boolean;
@@ -48,6 +50,7 @@ function startOfDay(day: string, time: string) {
 }
 
 export function ShiftEditor({
+  templateOwner,
   defaultBreak = 30,
   editor,
   timezone,
@@ -139,7 +142,7 @@ export function ShiftEditor({
         className="editor"
         role="dialog"
         aria-modal="true"
-        aria-label="Редактирование смены"
+        aria-label={editor.shift ? 'Редактирование смены' : 'Новая смена'}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="section-title">
@@ -159,6 +162,16 @@ export function ShiftEditor({
             ×
           </button>
         </div>
+
+        {templateOwner !== undefined && (
+          <ShiftTemplates key={templateOwner} owner={templateOwner} busy={busy}
+            start={start} end={end} pause={breakMinutes}
+            apply={item => {
+              setStart(item.start);
+              setEnd(item.end);
+              setBreakMinutes(String(item.minutes));
+            }} />
+        )}
 
         <form onSubmit={submit} noValidate>
           <div className="timezone-current">
