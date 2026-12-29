@@ -1,3 +1,4 @@
+import { Planner } from '../planner/Planner';
 import { Extras } from '../extras/Extras';
 import { useMemo } from 'react';
 
@@ -94,6 +95,7 @@ export function CalendarPage({
           }
         }}
       />
+      {data.user && <Planner preview={preview} key={calendar.selectedDay+'-'+data.user.id} day={calendar.selectedDay} data={data}/> }
       {selectedShifts.map(shift => (
         <Extras key={shift.id} shift={shift} preview={preview} refresh={data.refresh} />
       ))}

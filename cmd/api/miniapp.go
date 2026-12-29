@@ -588,7 +588,9 @@ func registerMiniAppRoutes(
 		)
 	}
 
+	mux.Handle("/api/miniapp/settings/reminders", protect(a.reminders))
 	mux.Handle("/api/miniapp/settings/payroll", protect(a.paySettings))
+	mux.Handle("/api/miniapp/schedule", protect(a.schedule))
 	mux.Handle("/api/miniapp/shift-templates", protect(a.shiftTemplates))
 	mux.Handle("/api/miniapp/extra-templates", protect(a.customExtras))
 	mux.Handle("/api/miniapp/shift-extras", protect(a.customExtras))

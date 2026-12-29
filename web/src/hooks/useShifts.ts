@@ -1,3 +1,6 @@
+import {previewPlan} from '../planner/plan';
+import type {Pattern,Row} from '../planner/plan';
+import {demoJobStamp,forgetDemoJobs} from '../extras/client';
 import { demoSnapshot, demoReport, priced } from '../payroll/rules';
 import { attachDemoExtras, withDemoExtras } from '../extras/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -43,6 +46,41 @@ export function useShifts(
   const demoNextId = useRef(900000);
   const demoHourlyRate = useRef(300);
 
+  const [batch,remember]=useState<{shift:Shift;month:string;stamp:string}[]>([]);
+  function plan(pattern:Pattern){
+    if(!preview || mutationLock.current)throw Error('Планировщик доступен в деморежиме.');
+    return previewPlan(pattern,demoMonths.current,demoHourlyRate.current,timezone,demoNextId.current+1);
+  }
+  function commitPlan(pattern:Pattern,review:Row[]){
+    const fresh=plan(pattern);
+    if(JSON.stringify(review)!==JSON.stringify(fresh))throw Error('Данные изменились. Проверь график ещё раз.');
+    const ready=fresh.filter(x=>!x.blocked);
+    if(!ready.length)throw Error('Нет свободных дат.');
+    const next=new Map(demoMonths.current);
+    const saved=ready.map(({shift,item,date})=>{
+      const key=date.slice(0,7);
+      demoSnapshot(shift.id,key,false);
+      attachDemoExtras(shift.id,item.extras);
+      next.set(key,[...(next.get(key)??demoData(key)),shift]);
+      return {shift,month:key,stamp:demoJobStamp(shift.id)};
+    });
+    demoNextId.current+=fresh.length;
+    demoMonths.current=next;
+    remember(saved);
+    refresh();
+  }
+  function undoPlan(){
+    if(!preview||mutationLock.current||!batch.length)return false;
+    if(batch.some(x=>!demoMonths.current.get(x.month)?.includes(x.shift)||demoJobStamp(x.shift.id)!==x.stamp))return false;
+    for(const x of batch){
+      const rows=demoMonths.current.get(x.month)??[];
+      demoMonths.current.set(x.month,rows.filter(s=>s!==x.shift));
+      forgetDemoJobs(x.shift.id);
+    }
+    remember([]);
+    refresh();
+    return true;
+  }
   function refresh() {
     setRevision((value) => value + 1);
   }
@@ -330,6 +368,7 @@ export function useShifts(
   }, [preview]);
 
   return {
+    plan,commitPlan,undoPlan,lastBatch:batch.length,
     historySummary,
     user,
     shifts: loadedMonth === month ? shifts : [],

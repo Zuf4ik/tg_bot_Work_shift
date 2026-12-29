@@ -1,3 +1,4 @@
+import { Reminders } from '../components/settings/Reminders';
 import { TemplateSettings } from '../components/ShiftTemplates';
 import { PaySettings } from '../payroll/Payroll';
 import type { PayState } from '../payroll/usePay';
@@ -83,6 +84,8 @@ export function SettingsPage({
 
 
       </div>
+
+      {user && <Reminders key={user.id} preview={preview}/>}
 
       <h3 className="settings-heading">
         Приложение

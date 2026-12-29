@@ -56,11 +56,20 @@ export async function change(preview: boolean, s: Shift | undefined, action: Act
   }
 }
 
-export function attachDemoExtras(shiftID:number, ids:string[]) {
-  const rows=ids.map(id=>{
+export function demoJobs(ids:string[]) {
+  return ids.map(id=>{
     const item=demo.get(0)?.find(x=>x.id===id && x.active);
     if(!item) throw Error('Работа отключена. Выбери другой шаблон.');
-    return entry(String(next++),item,id);
+    return item;
   });
+}
+export function attachDemoExtras(shiftID:number, ids:string[]) {
+  const rows=demoJobs(ids).map(item=>entry(String(next++),item,item.id));
   demo.set(shiftID,rows);
+}
+export function demoJobStamp(shiftID:number) {
+  return JSON.stringify(demo.get(shiftID)??[]);
+}
+export function forgetDemoJobs(shiftID:number) {
+  demo.delete(shiftID);
 }

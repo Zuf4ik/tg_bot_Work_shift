@@ -49,7 +49,9 @@ export function demoSnapshot(id:number,month:string,editing:boolean){
 }
 const cents=(x:number)=>Math.round(x*100+1e-8);
 export function priced(s:Shift){
- const bands=snapshots.get(s.id)??defaults().Bands;
+ return priceWithBands(s,snapshots.get(s.id)??defaults().Bands);
+}
+export function priceWithBands(s:Shift,bands:Band[]){
  const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:s.timezone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
  let weighted=0;
  const end=Date.parse(s.end_time);

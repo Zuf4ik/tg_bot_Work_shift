@@ -120,5 +120,8 @@ func main() {
 		extraRepo,
 	)
 
+	noticeCtx, stopNotices := context.WithCancel(context.Background())
+	defer stopNotices()
+	go runNotices(noticeCtx, userRepo, api)
 	bot.Start()
 }

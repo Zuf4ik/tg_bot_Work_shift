@@ -1,0 +1,12 @@
+.ws .ws-remind{display:block;padding:18px;min-width:0}
+.ws-remind h3{margin:0;font-size:17px}
+.ws-remind p{color:var(--muted);font-size:13px;line-height:1.55}
+.ws-remind fieldset{margin:0;padding:0;border:0;min-width:0}
+.ws-remind label{display:block;font-size:14px;margin:14px 0}
+.ws-remind :is(select,button){box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border-radius:12px;font:inherit;color:#f5fbff;background:#0d151e;border:1px solid #30424e;margin-top:6px}
+.ws-remind .ws-finish{display:flex;align-items:center;gap:10px;min-height:38px;cursor:pointer}
+.ws-remind .ws-finish input{width:20px;height:20px;accent-color:var(--mint)}
+.ws-remind button{color:#08241d;background:var(--mint);font-weight:700;cursor:pointer}
+.ws-remind button:disabled{opacity:.5;cursor:default}
+.ws-remind [role=status]{color:var(--mint)}
+.ws-remind [role=alert]{color:#ffb198}
