@@ -1,3 +1,4 @@
+import { Reports } from '../components/settings/Reports';
 import { Reminders } from '../components/settings/Reminders';
 import { TemplateSettings } from '../components/ShiftTemplates';
 import { PaySettings } from '../payroll/Payroll';
@@ -86,6 +87,7 @@ export function SettingsPage({
       </div>
 
       {user && <Reminders key={user.id} preview={preview}/>}
+      {user && <Reports key={user.id} preview={preview} zone={timezone.value}/>}
 
       <h3 className="settings-heading">
         Приложение

@@ -123,5 +123,7 @@ func main() {
 	noticeCtx, stopNotices := context.WithCancel(context.Background())
 	defer stopNotices()
 	go runNotices(noticeCtx, userRepo, api)
+	go runReports(noticeCtx, userRepo, service.DigestService{Shifts: shiftService, Extra: extraRepo}, api)
+	go runGoals(noticeCtx, userRepo, service.DigestService{Shifts: shiftService, Extra: extraRepo}, api)
 	bot.Start()
 }

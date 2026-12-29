@@ -7,7 +7,10 @@ import { Icon } from './Icon';
 import { Overview } from './Overview';
 import { asDuration } from './summary';
 
+import { Finance } from '../finance/Finance';
 interface Props {
+  preview:boolean;
+  zone:string;
   data: ReturnType<typeof useShifts>;
   calendar: ReturnType<typeof useCalendar>;
   hidden: boolean;
@@ -15,7 +18,7 @@ interface Props {
   openDay: (day: string) => void;
 }
 
-export function Home({data, calendar, hidden, onToggle, openDay}: Props) {
+export function Home({preview,zone,data, calendar, hidden, onToggle, openDay}: Props) {
   const now = Date.now();
   const ordered = [...data.shifts].sort((a,b) => Date.parse(a.start_time) - Date.parse(b.start_time));
   const recent = ordered.filter(x => Date.parse(x.end_time) <= now).slice(-3).reverse();
@@ -45,6 +48,8 @@ export function Home({data, calendar, hidden, onToggle, openDay}: Props) {
     <div className="ws-stack">
       <Overview month={calendar.month} summary={data.summary} loading={data.loading}
         failed={!!data.error && !data.summary} hidden={hidden} onToggle={onToggle} />
+      {data.user && data.summary && <Finance key={calendar.month+'-'+data.user.id} month={calendar.month}
+        preview={preview} zone={zone} hidden={hidden} summary={data.summary} shifts={data.shifts}/>}
       <section className="ws-box ws-recent">
         <h2>Последние смены<button onClick={() => openDay(calendar.selectedDay)}>Все смены <Icon name="next" size={15} /></button></h2>
         {waiting ? (data.loading ? 'Загрузка…' : 'Нет данных') : recent.length ? recent.map(s => row(s)) :

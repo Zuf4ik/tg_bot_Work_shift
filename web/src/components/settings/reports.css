@@ -1,0 +1,7 @@
+.ws-reports .digest-pair{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px}
+.ws-reports .digest-pair label{min-width:0;margin:0 0 8px}
+.ws-reports .digest-pair select{padding-inline:7px}
+.ws-reports button.digest-view{background:#17332f;color:var(--mint);border:1px solid #28504a;margin-bottom:12px;font-size:13px}
+.ws-reports .digest-message{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14px;padding:14px;border:1px solid #30504b;border-radius:16px;background:#0d191e;margin-bottom:10px}
+.ws-reports .digest-message button{margin:12px 0 0}
+@media(max-width:370px){.ws-reports .digest-pair{grid-template-columns:1fr}}

@@ -1,0 +1,26 @@
+.ws-fin{overflow-wrap:anywhere;font-size:14px}
+.ws-fin fieldset{margin:0;border:0;padding:0;min-width:0}
+.ws-fin .fin-row,.ws-fin .fin-values,.ws-fin .fin-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ws-fin .fin-row strong{font-size:18px}
+.ws-fin small{color:var(--muted);font-size:14px;font-weight:500}
+.ws-fin b,.ws-fin [role=status]{color:var(--mint)}
+.ws-fin .fin-track{height:8px;background:#293742;border-radius:10px;overflow:hidden;margin:12px 0}
+.ws-fin .fin-track span{height:100%;display:block;background:linear-gradient(90deg,#3ecaa0,#8ff3cc);border-radius:8px}
+.ws-fin .fin-values{border-top:1px solid var(--line);margin-top:14px;padding-top:16px;align-items:flex-start;color:var(--muted);font-size:13px}
+.ws-fin .fin-values b{display:block;color:white;margin-top:3px;font-size:20px;letter-spacing:-.03em}
+.ws-fin .fin-values span:last-child b{color:var(--mint)}
+.ws-fin fieldset button{min-height:42px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:var(--mint);color:#08241d;font:inherit;font-weight:650;cursor:pointer}
+.ws-fin .fin-actions button{flex:1 1 105px}
+.ws-fin button.fin-link{background:#193631;color:var(--mint)}
+.ws-fin button.fin-remove{background:transparent;color:#ffaaa6}
+.ws-fin button:disabled{opacity:.55;cursor:default}
+.ws-fin .fin-edit{border:1px solid #2c4148;border-radius:16px;background:#0f1821;margin-top:14px;padding:14px}
+.ws-fin .fin-edit h3{margin:0 0 12px;font-size:16px}
+.ws-fin .fin-entry{padding:10px 0;border-top:1px solid var(--line)}
+.ws-fin .fin-entry strong{font-size:14px}
+.ws-fin .fin-entry b{font-size:16px}
+.ws-fin label{display:block;font-size:13px;color:#c0ccda;margin-bottom:12px}
+.ws-fin label :is(input:not([type=checkbox]),select){display:block;font:inherit;font-size:16px;color:white;background:#0a131c;border-radius:12px;border:1px solid #384855;box-sizing:border-box;width:100%;min-width:0;min-height:46px;padding:10px;margin-top:6px}
+.ws-fin label.fin-check{display:flex;align-items:center;gap:9px}
+.ws-fin .fin-check input{flex:none;width:19px;height:19px;accent-color:var(--mint)}
+.ws-fin [role=alert]{color:#ffb198}

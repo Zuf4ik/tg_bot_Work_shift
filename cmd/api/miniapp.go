@@ -588,6 +588,8 @@ func registerMiniAppRoutes(
 		)
 	}
 
+	mux.Handle("/api/miniapp/finance", protect(a.finance))
+	mux.Handle("/api/miniapp/settings/reports", protect(a.reportSettings))
 	mux.Handle("/api/miniapp/settings/reminders", protect(a.reminders))
 	mux.Handle("/api/miniapp/settings/payroll", protect(a.paySettings))
 	mux.Handle("/api/miniapp/schedule", protect(a.schedule))

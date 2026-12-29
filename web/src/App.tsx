@@ -224,7 +224,7 @@ function AppContent({
         {failedMonth === calendar.month && !data.summary && page !== 'settings' &&
           <button className="add-button" onClick={() => { setFailedMonth(''); data.refresh(); }}>Повторить загрузку</button>}
         {page === 'home' && (
-          <Home calendar={calendar} data={data} hidden={hidden} onToggle={() => setHidden(x => !x)}
+          <Home preview={preview} zone={timezone.value ?? 'Asia/Yekaterinburg'} calendar={calendar} data={data} hidden={hidden} onToggle={() => setHidden(x => !x)}
             openDay={openDay} />
         )}
         {page === 'calendar' && (

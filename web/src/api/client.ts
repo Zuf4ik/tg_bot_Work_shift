@@ -8,6 +8,7 @@ function getErrorMessage(
 ): string {
   switch (status) {
     case 400:
+      if(message==='future payment')return 'Проверь дату выплаты и часовой пояс профиля.';
       if(message==='invalid schedule')return 'Проверь даты, длительность смен и переходы на летнее или зимнее время.';
       return 'Проверь правильность введённых данных.';
 
@@ -21,6 +22,7 @@ function getErrorMessage(
       return 'Запись не найдена. Обнови данные и попробуй снова.';
 
     case 409:
+      if(message==='finance conflict')return 'Выплаты или цель изменились на другом устройстве.';
       if(message==='schedule changed')return 'График, ставка, шаблоны или доплаты изменились. Обнови список и проверь данные. Изменённую серию отменить нельзя.';
       if (message.toLowerCase().includes('пересека')) {
         return 'Эта смена пересекается с уже сохранённой сменой.';
