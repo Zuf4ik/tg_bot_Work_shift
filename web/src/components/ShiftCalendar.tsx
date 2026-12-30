@@ -1,3 +1,5 @@
+import { isHolidayRU } from '../payroll/rules';
+import './holiday.css';
 import type { Shift } from '../api';
 import { dayInTimezone, monthCells } from '../date';
 
@@ -10,6 +12,11 @@ interface Props {
 }
 
 export function ShiftCalendar({month, selectedDay, today, shifts, onSelectDay}: Props) {
+  const holidays = new Set(monthCells(month).filter(day => {
+    if (!day) return false;
+    const [y, m, d] = day.split('-').map(Number);
+    return isHolidayRU(y, m, d);
+  }));
   const done = new Set<string>();
   const planned = new Set<string>();
   const now = Date.now();
@@ -25,9 +32,11 @@ export function ShiftCalendar({month, selectedDay, today, shifts, onSelectDay}: 
         {monthCells(month).map((day, i) => day ? (
           <button type="button" key={day}
             className={['date-cell', day === selectedDay && 'selected', day === today && 'today'].filter(Boolean).join(' ')}
-            aria-label={day + (done.has(day) ? ', отработано' : '') + (planned.has(day) ? ', в плане' : '')}
+            title={holidays.has(day) ? 'Праздник · двойная ставка с 00:00 до 24:00' : undefined}
+            aria-label={day + (holidays.has(day) ? ', праздничный день, двойная ставка' : '') + (done.has(day) ? ', отработано' : '') + (planned.has(day) ? ', в плане' : '')}
             aria-current={day === today ? 'date' : undefined}
             aria-pressed={day === selectedDay} onClick={() => onSelectDay(day)}>
+            {holidays.has(day) && <span className="ws-double" aria-hidden="true">×2</span>}
             {Number(day.slice(-2))}
             <span className="ws-dots" aria-hidden="true">
               {done.has(day) && <i />}{planned.has(day) && <i className="ws-future" />}
@@ -36,6 +45,9 @@ export function ShiftCalendar({month, selectedDay, today, shifts, onSelectDay}: 
         ) : <span key={i} />)}
       </div>
       <div className="ws-key"><i />Отработано<i className="ws-future" />В плане</div>
+      {holidays.size > 0 && (
+        <div className="ws-double-key">×2 · Двойная ставка в праздничные часы</div>
+      )}
     </section>
   );
 }

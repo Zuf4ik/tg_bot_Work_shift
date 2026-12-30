@@ -51,17 +51,28 @@ const cents=(x:number)=>Math.round(x*100+1e-8);
 export function priced(s:Shift){
  return priceWithBands(s,snapshots.get(s.id)??defaults().Bands);
 }
+// Федеральные праздники РФ с 01.01.2027, как в service/holiday.go.
+const holidaysRU = new Set([101,102,103,104,105,106,107,108,223,308,501,509,612,1104]);
+export function isHolidayRU(year:number, month:number, day:number){
+ return year>=2027 && holidaysRU.has(month*100+day);
+}
 export function priceWithBands(s:Shift,bands:Band[]){
  const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:s.timezone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
- let weighted=0;
+ const dateFmt=new Intl.DateTimeFormat('en-GB',{timeZone:s.timezone,year:'numeric',month:'2-digit',day:'2-digit'});
+ let weighted=0, holidayMs=0;
+ const start=Date.parse(s.start_time);
  const end=Date.parse(s.end_time);
- for(let ms=Date.parse(s.start_time);ms<end;ms+=60000){
+ for(let ms=start;ms<end;ms=Math.floor(ms/60000)*60000+60000){
+ const elapsed=Math.min(end,Math.floor(ms/60000)*60000+60000)-ms;
+ const [day,month,year]=dateFmt.format(ms).split('/').map(Number);
+ if(isHolidayRU(year,month,day))holidayMs+=elapsed;
  const [h,m]=fmt.format(ms).split(':').map(Number);
  const minute=h*60+m;
  const b=bands.find(x=>x.Active&&(x.Start<x.End?minute>=x.Start&&minute<x.End:minute>=x.Start||minute<x.End));
- if(b)weighted+=b.Percent;
+ if(b)weighted+=b.Percent*elapsed/60000;
  }
- return {...s,salary:(cents(s.hours*s.hourly_rate)+cents(weighted*s.hourly_rate/600000))/100};
+ const premium=holidayMs?cents((end-start-s.break_minutes*60000)/3600000*s.hourly_rate*holidayMs/(end-start)):0;
+ return {...s,salary:(premium+cents(s.hours*s.hourly_rate)+cents(weighted*s.hourly_rate/600000))/100};
 }
 export function demoReport(month:string,shifts:Shift[],now=Date.now()):Report|undefined{
  const v=demoRules(month);

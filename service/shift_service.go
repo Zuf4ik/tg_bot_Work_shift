@@ -28,7 +28,11 @@ func CalculateSalary(shift model.Shift) (float64, error) {
 		if err := ValidateShift(local); err != nil {
 			return 0, err
 		}
-		return bandPay(local)
+		pay, err := bandPay(local)
+		if err != nil {
+			return 0, err
+		}
+		return pay + holidayPremium(local), nil
 	}
 
 	localized, err := shift.InStoredTimezone()
@@ -109,7 +113,7 @@ func CalculateSalary(shift model.Shift) (float64, error) {
 		)
 	}
 
-	return salary, nil
+	return salary + holidayPremium(shift), nil
 }
 
 type ShiftService struct {

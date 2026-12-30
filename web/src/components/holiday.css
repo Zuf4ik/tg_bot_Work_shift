@@ -1,0 +1,20 @@
+.ws .date-cell {
+  position: relative;
+}
+.ws .date-cell .ws-double {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  color: #ffce80;
+  font: 700 10px/11px system-ui, sans-serif;
+  pointer-events: none;
+}
+.ws .date-cell.selected .ws-double {
+  color: #103c32;
+}
+.ws-double-key {
+  color: #ffce80;
+  font-size: 12px;
+  text-align: center;
+  margin-top: 8px;
+}
